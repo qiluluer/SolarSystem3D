@@ -78,6 +78,57 @@ function cometGlowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+/** 彗发光晕：中心亮核 + 十字星芒，叠加后更有“星”的感觉 */
+function cometStarTexture() {
+  const size = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const c = size / 2;
+  const core = ctx.createRadialGradient(c, c, 0, c, c, c);
+  core.addColorStop(0, "rgba(255,255,255,1)");
+  core.addColorStop(0.08, "rgba(235,250,255,0.95)");
+  core.addColorStop(0.24, "rgba(170,220,255,0.42)");
+  core.addColorStop(0.55, "rgba(110,175,255,0.1)");
+  core.addColorStop(1, "rgba(80,140,255,0)");
+  ctx.fillStyle = core;
+  ctx.fillRect(0, 0, size, size);
+
+  const ray = (horizontal) => {
+    const grad = horizontal
+      ? ctx.createLinearGradient(0, 0, size, 0)
+      : ctx.createLinearGradient(0, 0, 0, size);
+    grad.addColorStop(0, "rgba(180,220,255,0)");
+    grad.addColorStop(0.34, "rgba(210,238,255,0.16)");
+    grad.addColorStop(0.5, "rgba(245,252,255,0.6)");
+    grad.addColorStop(0.66, "rgba(210,238,255,0.16)");
+    grad.addColorStop(1, "rgba(180,220,255,0)");
+    ctx.fillStyle = grad;
+    if (horizontal) ctx.fillRect(0, c - 1, size, 2);
+    else ctx.fillRect(c - 1, 0, 2, size);
+  };
+  ray(true);
+  ray(false);
+  return new THREE.CanvasTexture(canvas);
+}
+
+/** 彗尾粒子用的小亮点 */
+function cometSparkTexture() {
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, "rgba(255,255,255,1)");
+  grad.addColorStop(0.35, "rgba(220,240,255,0.65)");
+  grad.addColorStop(1, "rgba(160,200,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
 // 彗核没有公开的全球影像图，用程序化深色岩屑纹理代替
 function nucleusTexture() {
   const w = 512;
@@ -86,26 +137,64 @@ function nucleusTexture() {
   canvas.width = w;
   canvas.height = h;
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#5d574f";
+  ctx.fillStyle = "#4a453e";
   ctx.fillRect(0, 0, w, h);
-  for (let i = 0; i < 420; i++) {
+  // 大块尘土/冰霜斑
+  for (let i = 0; i < 120; i++) {
     const x = Math.random() * w;
     const y = Math.random() * h;
-    const r = 2 + Math.random() * 16;
-    const v = 58 + Math.random() * 42;
-    ctx.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.25 + Math.random() * 0.35})`;
+    const r = 10 + Math.random() * 34;
+    const v = 78 + Math.random() * 46;
+    ctx.fillStyle = `rgba(${v},${v - 5},${v - 12},${0.06 + Math.random() * 0.1})`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
     ctx.fill();
   }
-  for (let i = 0; i < 70; i++) {
+  for (let i = 0; i < 520; i++) {
     const x = Math.random() * w;
     const y = Math.random() * h;
-    const r = 2 + Math.random() * 7;
-    ctx.strokeStyle = "rgba(28,26,24,0.7)";
-    ctx.lineWidth = 1.4;
+    const r = 1.5 + Math.random() * 12;
+    const v = 48 + Math.random() * 58;
+    ctx.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.22 + Math.random() * 0.36})`;
     ctx.beginPath();
     ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 冰蓝色霜点
+  for (let i = 0; i < 40; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * h;
+    const r = 1 + Math.random() * 4;
+    ctx.fillStyle = `rgba(${120 + Math.random() * 40},${160 + Math.random() * 40},${190 + Math.random() * 40},${0.12 + Math.random() * 0.2})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * h;
+    const r = 2 + Math.random() * 8;
+    ctx.strokeStyle = "rgba(24,22,20,0.65)";
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fillStyle = "rgba(20,18,16,0.22)";
+    ctx.beginPath();
+    ctx.arc(x + r * 0.15, y + r * 0.15, r * 0.75, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // 长条沟壑
+  for (let i = 0; i < 26; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * h;
+    const len = 20 + Math.random() * 70;
+    const angle = Math.random() * Math.PI;
+    ctx.strokeStyle = `rgba(26,24,21,${0.18 + Math.random() * 0.2})`;
+    ctx.lineWidth = 2 + Math.random() * 5;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len * 0.4);
     ctx.stroke();
   }
   const texture = new THREE.CanvasTexture(canvas);
@@ -128,6 +217,7 @@ function bodyGeometry(data, segments = 48, rings = 36) {
   const [sx, sy, sz] = shape.scale || [1, 1, 1];
   const amp = shape.lumps ?? 0;
   const seed = shape.seed ?? 0;
+  const waist = shape.waist ?? 0;
   const pos = geometry.attributes.position;
   const v = new THREE.Vector3();
   for (let i = 0; i < pos.count; i += 1) {
@@ -144,31 +234,53 @@ function bodyGeometry(data, segments = 48, rings = 36) {
         Math.sin(4.6 * y + 1.2) *
         Math.sin(5.3 * z + seed * 2.1) +
       0.25 * Math.sin(8.2 * (x + y + z) + seed * 3.1);
-    const n = 1 + amp * ripple;
+    let n = 1 + amp * ripple;
+    if (waist) n *= 1 - waist * Math.exp(-(x * x) / 0.14);
     pos.setXYZ(i, x * radius * n * sx, y * radius * n * sy, z * radius * n * sz);
   }
   geometry.computeVertexNormals();
   return geometry;
 }
 
-/** 彗尾：顶点色渐隐的开口圆锥，加色混合，近彗核亮、末端透明消失 */
-function makeCometTail() {
-  const geometry = new THREE.ConeGeometry(0.34, 1, 24, 1, true);
+/**
+ * 彗尾：单位长度的开口圆锥，顶点色沿长度渐隐，可压扁、弯曲。
+ * 实际长度/宽度由外层 group 每帧缩放，方便随日心距变化。
+ */
+function makeCometTail({ near, far, opacity, flatten = 1, bend = 0.1, segments = 28 }) {
+  const geometry = new THREE.ConeGeometry(1, 1, segments, 20, true);
   geometry.translate(0, -0.5, 0);
   const pos = geometry.attributes.position;
   const colors = new Float32Array(pos.count * 3);
+  const nearColor = new THREE.Color(near);
+  const farColor = new THREE.Color(far);
+  const color = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
-    const t = Math.min(1, Math.max(0, -pos.getY(i)));
-    const f = Math.pow(1 - t, 1.7);
-    colors[i * 3] = 0.55 * f;
-    colors[i * 3 + 1] = 0.72 * f;
-    colors[i * 3 + 2] = 1.0 * f;
+    const x = pos.getX(i);
+    const y = pos.getY(i);
+    const z = pos.getZ(i);
+    const t = Math.min(1, Math.max(0, -y));
+    // 轻微 S 形摆动 + 单侧弯曲，让尾迹不那么“锥子”
+    pos.setXYZ(
+      i,
+      x * flatten + bend * t * t + Math.sin(t * 5.2) * 0.12 * t,
+      y,
+      z
+    );
+    const fade = Math.pow(1 - t, 1.35);
+    color
+      .copy(nearColor)
+      .lerp(farColor, Math.pow(t, 0.8))
+      .multiplyScalar(fade);
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  geometry.computeVertexNormals();
   const material = new THREE.MeshBasicMaterial({
     vertexColors: true,
     transparent: true,
-    opacity: 0.7,
+    opacity,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -176,6 +288,145 @@ function makeCometTail() {
   const tail = new THREE.Mesh(geometry, material);
   tail.frustumCulled = false;
   return tail;
+}
+
+/** 彗尾中的星尘粒子：单位范围内分布，随所在 group 一起被拉伸与旋转 */
+function makeCometSparks(count, { size, near, far, spread = 0.6, bend = 0.1, flatten = 1 }) {
+  const positions = new Float32Array(count * 3);
+  const colors = new Float32Array(count * 3);
+  const nearColor = new THREE.Color(near);
+  const farColor = new THREE.Color(far);
+  const color = new THREE.Color();
+  for (let i = 0; i < count; i++) {
+    const t = Math.pow(Math.random(), 0.72);
+    const angle = Math.random() * Math.PI * 2;
+    const radial = Math.sqrt(Math.random()) * spread * (0.2 + 0.95 * t);
+    positions[i * 3] = Math.cos(angle) * radial * flatten + bend * t * t;
+    positions[i * 3 + 1] = -t;
+    positions[i * 3 + 2] = Math.sin(angle) * radial;
+    const fade = Math.pow(1 - t, 1.15) * (0.45 + Math.random() * 0.55);
+    color.copy(nearColor).lerp(farColor, t).multiplyScalar(fade);
+    colors[i * 3] = color.r;
+    colors[i * 3 + 1] = color.g;
+    colors[i * 3 + 2] = color.b;
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.PointsMaterial({
+    size,
+    map: cometSparkTexture(),
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.9,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    sizeAttenuation: true,
+  });
+  const points = new THREE.Points(geometry, material);
+  points.frustumCulled = false;
+  return points;
+}
+
+/** 彗星整体视觉：双层辉光 + 离子尾 + 尘埃尾 + 星尘 */
+function makeCometVisual(data) {
+  const r = data.displayRadius;
+  const group = new THREE.Group();
+
+  const aura = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: cometGlowTexture(),
+      color: 0x74b7ff,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.28,
+    })
+  );
+  aura.scale.setScalar(r * 18);
+  group.add(aura);
+
+  const star = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: cometStarTexture(),
+      color: 0xe2f4ff,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.52,
+    })
+  );
+  star.scale.setScalar(r * 5.5);
+  group.add(star);
+
+  const core = new THREE.Sprite(
+    new THREE.SpriteMaterial({
+      map: cometGlowTexture(),
+      color: 0xffffff,
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      opacity: 0.9,
+    })
+  );
+  core.scale.setScalar(r * 3.6);
+  group.add(core);
+
+  const tails = new THREE.Group();
+  group.add(tails);
+
+  const ion = new THREE.Group();
+  const ionCone = makeCometTail({
+    near: "#eaf8ff",
+    far: "#2a63ff",
+    opacity: 0.62,
+    flatten: 0.85,
+    bend: 0.06,
+  });
+  const ionSparks = makeCometSparks(340, {
+    size: 0.016,
+    near: "#ffffff",
+    far: "#3f7dff",
+    spread: 0.55,
+    bend: 0.06,
+    flatten: 0.85,
+  });
+  ion.add(ionCone, ionSparks);
+  tails.add(ion);
+
+  const dust = new THREE.Group();
+  dust.rotation.z = 0.5;
+  const dustCone = makeCometTail({
+    near: "#fff2d0",
+    far: "#ffa04a",
+    opacity: 0.46,
+    flatten: 1.5,
+    bend: 0.8,
+  });
+  const dustSparks = makeCometSparks(260, {
+    size: 0.024,
+    near: "#ffedc2",
+    far: "#ff8438",
+    spread: 0.78,
+    bend: 0.7,
+    flatten: 1.5,
+  });
+  dust.add(dustCone, dustSparks);
+  tails.add(dust);
+
+  return {
+    group,
+    tails,
+    aura,
+    star,
+    core,
+    ion,
+    dust,
+    ionCone,
+    ionSparks,
+    dustCone,
+    dustSparks,
+  };
 }
 
 export class SolarSystem {
@@ -217,6 +468,46 @@ export class SolarSystem {
     if (data.tint) material.color.set(data.tint);
     if (!texture && !data.tint) material.color.set(data.color || "#aaaaaa");
     if (data.id === "earth") this._addNightLights(material);
+    return material;
+  }
+
+  /** 彗核材质：深色岩屑 + 世界空间菲涅耳轮廓光，突出不规则剪影 */
+  _makeCometMaterial(data) {
+    const material = this._makeStandardMaterial(data, nucleusTexture());
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.rimColor = { value: new THREE.Color(0x4f9fe0) };
+      shader.uniforms.rimStrength = { value: 0.85 };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vRimWorldPos;
+          varying vec3 vRimWorldNormal;`
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          vRimWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vRimWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          uniform vec3 rimColor;
+          uniform float rimStrength;
+          varying vec3 vRimWorldPos;
+          varying vec3 vRimWorldNormal;`
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          vec3 rimViewDir = normalize(cameraPosition - vRimWorldPos);
+          float rim = pow(1.0 - clamp(dot(normalize(vRimWorldNormal), rimViewDir), 0.0, 1.0), 2.4);
+          totalEmissiveRadiance += rimColor * rim * rimStrength;`
+        );
+    };
+    material.needsUpdate = true;
     return material;
   }
 
@@ -344,31 +635,18 @@ export class SolarSystem {
     tiltGroup.add(visualGroup);
 
     const isComet = data.type === "comet";
-    const meshTexture = isComet ? nucleusTexture() : this.texColor(data.texture);
     const mesh = new THREE.Mesh(
       bodyGeometry(data, 48, 36),
-      this._makeStandardMaterial(data, meshTexture)
+      isComet
+        ? this._makeCometMaterial(data)
+        : this._makeStandardMaterial(data, this.texColor(data.texture))
     );
     visualGroup.add(mesh);
 
-    let coma = null;
-    let tail = null;
+    let comet = null;
     if (isComet) {
-      coma = new THREE.Sprite(
-        new THREE.SpriteMaterial({
-          map: cometGlowTexture(),
-          color: 0xd8efff,
-          transparent: true,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-          opacity: 0.65,
-        })
-      );
-      coma.scale.setScalar(data.displayRadius * 3.6);
-      visualGroup.add(coma);
-
-      tail = makeCometTail();
-      visualGroup.add(tail);
+      comet = makeCometVisual(data);
+      visualGroup.add(comet.group);
     }
 
     if (data.hasClouds) {
@@ -431,8 +709,7 @@ export class SolarSystem {
       visual: visualGroup,
       moonHost,
       orbitMat: null,
-      coma,
-      tail,
+      comet,
     };
 
     this._registerLabel(entry, pivot, new THREE.Vector3(0, data.displayRadius + 0.42, 0));
@@ -589,16 +866,34 @@ export class SolarSystem {
       if (entry.id === "earth" && this.cloudMesh) {
         this.cloudMesh.rotation.y = entry.mesh.rotation.y * 1.08 + 1.7;
       }
-      if (entry.tail) {
+      if (entry.comet) {
         const rAU = Math.max(radius, 0.4);
+        const c = entry.comet;
         const dir = this._tmpVec.copy(entry.anchor.position).normalize();
-        entry.tail.quaternion.setFromUnitVectors(TAIL_AXIS, dir);
-        const len = Math.min(5.5, Math.max(1.2, 4.6 / rAU));
-        entry.tail.scale.set(len * 0.26, len, len * 0.26);
-        entry.tail.material.opacity = Math.min(0.5, Math.max(0.12, 0.7 / Math.max(rAU, 0.6)));
-        if (entry.coma) {
-          entry.coma.material.opacity = Math.min(0.65, Math.max(0.25, 0.75 / Math.sqrt(rAU)));
-        }
+        c.tails.quaternion.setFromUnitVectors(TAIL_AXIS, dir);
+
+        const activity = THREE.MathUtils.clamp(1.25 / Math.sqrt(rAU), 0.4, 1.7);
+        const len = THREE.MathUtils.clamp(5.6 / Math.max(rAU, 0.45), 1.6, 7.4);
+        const pulse = 1 + 0.055 * Math.sin(jd * 9.0);
+        const shimmer = 0.9 + 0.08 * Math.sin(jd * 23.0);
+
+        c.ion.scale.set(len * 0.1, len * 1.05, len * 0.1);
+        c.dust.scale.set(len * 0.24, len * 0.82, len * 0.24);
+        c.ion.rotation.y = jd * 0.5;
+        c.dust.rotation.y = -jd * 0.32;
+
+        c.ionCone.material.opacity = Math.min(0.64, 0.42 * activity);
+        c.dustCone.material.opacity = Math.min(0.62, 0.5 * activity);
+        c.ionSparks.material.opacity = Math.min(0.9, 0.56 * activity) * shimmer;
+        c.dustSparks.material.opacity = Math.min(0.82, 0.5 * activity) * shimmer;
+
+        const r = entry.data.displayRadius;
+        c.aura.scale.setScalar(r * 14 * (0.9 + 0.14 * activity) * pulse);
+        c.aura.material.opacity = Math.min(0.26, 0.12 + 0.06 * activity);
+        c.star.scale.setScalar(r * 5.5 * pulse);
+        c.star.material.opacity = Math.min(0.55, 0.28 + 0.09 * activity);
+        c.star.material.rotation = jd * 0.12;
+        c.core.scale.setScalar(r * 3.6 * (1 + 0.07 * Math.sin(jd * 13.0)));
       }
     }
 

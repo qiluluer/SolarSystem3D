@@ -355,7 +355,7 @@ export const PLANETS = [
     obliquityDeg: 0,
     displayRadius: 0.1,
     color: "#9fd4e8",
-    shape: { scale: [1.35, 0.78, 0.95], lumps: 0.15, seed: 5.2 },
+    shape: { scale: [1.6, 0.86, 1.0], lumps: 0.18, seed: 5.2, waist: 0.24 },
     elements: {
       a: 17.92863505, e: 0.967936, i: 162.19053004,
       L: 237.230687, peri: 171.340379, node: 59.09894721,

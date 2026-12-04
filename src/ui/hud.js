@@ -114,8 +114,20 @@ export function createHUD({
   }
   nav.appendChild(navHead);
   nav.appendChild(navList);
+  root.appendChild(nav);
 
-  const navFoot = el("div", "nav__foot");
+  // —— 模式切换面板：比例模式 / 简洁模式 / 轨道线 / 名称标签 ——
+  const modesPanel = el("div", "modes panel hidden");
+  const modesHead = el("div", "modes__head");
+  modesHead.appendChild(el("span", "", "模式切换"));
+  const modesClose = el("button", "modes__close", "×");
+  modesClose.type = "button";
+  modesClose.id = "modes-close";
+  modesClose.title = "收起模式切换";
+  modesClose.setAttribute("aria-label", "收起模式切换");
+  modesHead.appendChild(modesClose);
+  modesPanel.appendChild(modesHead);
+
   const scaleRow = el("div", "setting-row");
   scaleRow.appendChild(document.createTextNode("比例模式"));
   const seg = el("div", "seg");
@@ -125,7 +137,7 @@ export function createHUD({
   segTrue.type = "button";
   seg.append(segVisual, segTrue);
   scaleRow.appendChild(seg);
-  navFoot.appendChild(scaleRow);
+  modesPanel.appendChild(scaleRow);
 
   const makeSwitchRow = (label, checked, onChange) => {
     const row = el("div", "setting-row");
@@ -142,14 +154,12 @@ export function createHUD({
   const orbitSwitch = makeSwitchRow("轨道线", true, onToggleOrbits);
   const labelSwitch = makeSwitchRow("名称标签", true, onToggleLabels);
   // 简洁模式 = 同时隐藏名称标签与轨道线，二者任一恢复即自动退出
-  let paintSimpleButton = () => {};
   function applySimpleMode(on) {
     orbitSwitch.input.checked = !on;
     labelSwitch.input.checked = !on;
     simpleSwitch.input.checked = on;
     onToggleOrbits(!on);
     onToggleLabels(!on);
-    paintSimpleButton(on);
   }
   const simpleSwitch = makeSwitchRow("简洁模式", false, applySimpleMode);
   simpleSwitch.row.title = "一键隐藏名称标签与轨道线";
@@ -157,21 +167,18 @@ export function createHUD({
   const syncSimpleSwitch = () => {
     const simple = !orbitSwitch.input.checked && !labelSwitch.input.checked;
     simpleSwitch.input.checked = simple;
-    paintSimpleButton(simple);
   };
   orbitSwitch.input.addEventListener("change", syncSimpleSwitch);
   labelSwitch.input.addEventListener("change", syncSimpleSwitch);
-  navFoot.appendChild(simpleSwitch.row);
-  navFoot.appendChild(orbitSwitch.row);
-  navFoot.appendChild(labelSwitch.row);
+  modesPanel.appendChild(simpleSwitch.row);
+  modesPanel.appendChild(orbitSwitch.row);
+  modesPanel.appendChild(labelSwitch.row);
   const credit = el(
     "div",
     "credit",
     "贴图：Solar System Scope（CC BY 4.0）<br>NASA / USGS / JPL · 详见 README"
   );
-  navFoot.appendChild(credit);
-  nav.appendChild(navFoot);
-  root.appendChild(nav);
+  modesPanel.appendChild(credit);
 
   segVisual.addEventListener("click", () => onScaleMode("visual"));
   segTrue.addEventListener("click", () => onScaleMode("true"));
@@ -183,10 +190,10 @@ export function createHUD({
   navBtn.id = "btn-nav-mode";
   navBtn.type = "button";
   navBtn.title = "显示或关闭左侧天体切换栏";
-  const simpleBtn = el("button", "btn-glass btn-toggle", "简洁模式");
-  simpleBtn.id = "btn-simple-mode";
-  simpleBtn.type = "button";
-  simpleBtn.title = "隐藏或显示名称标签与轨道线";
+  const modeBtn = el("button", "btn-glass btn-toggle", "模式切换");
+  modeBtn.id = "btn-modes";
+  modeBtn.type = "button";
+  modeBtn.title = "比例模式、简洁模式、轨道线与名称标签";
 
   function applyNavMode() {
     nav.classList.toggle("is-open", navOpen);
@@ -198,11 +205,27 @@ export function createHUD({
     navOpen = !navOpen;
     applyNavMode();
   });
-  paintSimpleButton = (on) => {
-    simpleBtn.classList.toggle("is-on", on);
-    simpleBtn.setAttribute("aria-pressed", String(on));
-  };
-  simpleBtn.addEventListener("click", () => applySimpleMode(!simpleSwitch.input.checked));
+
+  let modesOpen = false;
+  function applyModesPanel() {
+    modesPanel.classList.toggle("hidden", !modesOpen);
+    modeBtn.classList.toggle("is-on", modesOpen);
+    modeBtn.setAttribute("aria-pressed", String(modesOpen));
+  }
+  modeBtn.addEventListener("click", () => {
+    modesOpen = !modesOpen;
+    applyModesPanel();
+  });
+  modesClose.addEventListener("click", () => {
+    modesOpen = false;
+    applyModesPanel();
+  });
+  document.addEventListener("pointerdown", (event) => {
+    if (!modesOpen) return;
+    if (modesPanel.contains(event.target) || modeBtn.contains(event.target)) return;
+    modesOpen = false;
+    applyModesPanel();
+  });
 
   const resetBtn = el("button", "btn-glass", "复位视角");
   resetBtn.type = "button";
@@ -211,10 +234,10 @@ export function createHUD({
   exitBtn.id = "btn-exit";
   exitBtn.type = "button";
   exitBtn.addEventListener("click", onExitFocus);
-  actions.append(navBtn, simpleBtn, resetBtn, exitBtn);
+  actions.append(navBtn, modeBtn, resetBtn, exitBtn, modesPanel);
   root.appendChild(actions);
   applyNavMode();
-  paintSimpleButton(simpleSwitch.input.checked);
+  applyModesPanel();
 
   // —— 信息卡 ——
   const info = el("aside", "info panel hidden");

@@ -56,6 +56,7 @@ body {
   inset: 0;
   pointer-events: none;
   overflow: hidden;
+  z-index: 1;
 }
 
 /* ---------- loading ---------- */
@@ -161,13 +162,18 @@ body {
   position: absolute;
   top: 92px;
   left: 20px;
-  width: 214px;
+  width: 272px;
   max-height: calc(100vh - 230px);
   display: none;
   flex-direction: column;
   pointer-events: auto;
   overflow: hidden;
   z-index: 2;
+}
+
+/* 导航面板保持较高不透明度，避免背景中的星球标签透出干扰列表 */
+#hud .nav.panel {
+  background: rgba(9, 13, 21, 0.9);
 }
 
 .nav.is-open {
@@ -273,16 +279,58 @@ body {
   padding-left: 18px;
 }
 
-.nav__foot {
-  border-top: 1px solid var(--border);
-  padding: 10px 12px 12px;
-  font-size: 11.5px;
+/* ---------- 模式切换面板 ---------- */
+.modes {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: min(286px, calc(100vw - 28px));
+  padding: 13px 15px 12px;
+  pointer-events: auto;
+  font-size: 12px;
   color: var(--muted);
-  line-height: 1.7;
+  line-height: 1.6;
+  z-index: 4;
 }
 
-.nav__foot .credit {
-  margin-top: 8px;
+#hud .modes.panel {
+  background: rgba(9, 13, 21, 0.92);
+}
+
+.modes__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+  color: var(--text);
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.modes__close {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  font-size: 15px;
+  line-height: 1;
+  color: var(--muted);
+  transition: all 0.15s ease;
+}
+
+.modes__close:hover {
+  color: var(--text);
+  background: rgba(109, 180, 255, 0.18);
+}
+
+.modes .setting-row {
+  padding: 5px 0;
+  font-size: 12.5px;
+}
+
+.modes .credit {
+  margin-top: 9px;
+  padding-top: 9px;
+  border-top: 1px solid var(--border);
   font-size: 10px;
   color: rgba(147, 163, 186, 0.55);
   line-height: 1.6;
@@ -789,7 +837,7 @@ input[type="range"]::-moz-range-thumb {
   .nav {
     top: 84px;
     left: 12px;
-    width: 212px;
+    width: 236px;
     max-height: calc(100vh - 240px);
   }
 
@@ -804,7 +852,7 @@ input[type="range"]::-moz-range-thumb {
 
   /* 导航栏打开时介绍浮层让出左侧宽度，避免重叠 */
   #hud.nav-open .info {
-    left: 236px;
+    left: 260px;
   }
 
   .top-actions {
