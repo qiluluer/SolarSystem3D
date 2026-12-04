@@ -129,79 +129,6 @@ function cometSparkTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
-// 彗核没有公开的全球影像图，用程序化深色岩屑纹理代替
-function nucleusTexture() {
-  const w = 512;
-  const h = 256;
-  const canvas = document.createElement("canvas");
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#4a453e";
-  ctx.fillRect(0, 0, w, h);
-  // 大块尘土/冰霜斑
-  for (let i = 0; i < 120; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const r = 10 + Math.random() * 34;
-    const v = 78 + Math.random() * 46;
-    ctx.fillStyle = `rgba(${v},${v - 5},${v - 12},${0.06 + Math.random() * 0.1})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 520; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const r = 1.5 + Math.random() * 12;
-    const v = 48 + Math.random() * 58;
-    ctx.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.22 + Math.random() * 0.36})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // 冰蓝色霜点
-  for (let i = 0; i < 40; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const r = 1 + Math.random() * 4;
-    ctx.fillStyle = `rgba(${120 + Math.random() * 40},${160 + Math.random() * 40},${190 + Math.random() * 40},${0.12 + Math.random() * 0.2})`;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < 90; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const r = 2 + Math.random() * 8;
-    ctx.strokeStyle = "rgba(24,22,20,0.65)";
-    ctx.lineWidth = 1.5;
-    ctx.beginPath();
-    ctx.arc(x, y, r, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = "rgba(20,18,16,0.22)";
-    ctx.beginPath();
-    ctx.arc(x + r * 0.15, y + r * 0.15, r * 0.75, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // 长条沟壑
-  for (let i = 0; i < 26; i++) {
-    const x = Math.random() * w;
-    const y = Math.random() * h;
-    const len = 20 + Math.random() * 70;
-    const angle = Math.random() * Math.PI;
-    ctx.strokeStyle = `rgba(26,24,21,${0.18 + Math.random() * 0.2})`;
-    ctx.lineWidth = 2 + Math.random() * 5;
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + Math.cos(angle) * len, y + Math.sin(angle) * len * 0.4);
-    ctx.stroke();
-  }
-  const texture = new THREE.CanvasTexture(canvas);
-  texture.colorSpace = THREE.SRGBColorSpace;
-  return texture;
-}
-
 const TAIL_AXIS = new THREE.Vector3(0, -1, 0);
 
 /**
@@ -277,10 +204,34 @@ function makeCometTail({ near, far, opacity, flatten = 1, bend = 0.1, segments =
   }
   geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
   geometry.computeVertexNormals();
-  const material = new THREE.MeshBasicMaterial({
-    vertexColors: true,
+  const material = new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: opacity } },
+    vertexShader: `
+      attribute vec3 color;
+      varying vec3 vColor;
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      void main() {
+        vColor = color;
+        vViewNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform float uOpacity;
+      varying vec3 vColor;
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      void main() {
+        vec3 viewDir = normalize(-vViewPos);
+        float facing = abs(dot(normalize(vViewNormal), viewDir));
+        float edge = smoothstep(0.02, 0.5, facing);
+        gl_FragColor = vec4(vColor, edge * uOpacity);
+      }
+    `,
     transparent: true,
-    opacity,
     blending: THREE.AdditiveBlending,
     depthWrite: false,
     side: THREE.DoubleSide,
@@ -328,164 +279,117 @@ function makeCometSparks(count, { size, near, far, spread = 0.6, bend = 0.1, fla
   return points;
 }
 
-/** 包裹彗核的辉光壳：与彗核同源几何，菲涅尔权重让光贴住轮廓起伏 */
-function makeCometShell(geometry, { color, scale, power, strength, base = 0 }) {
-  const material = new THREE.ShaderMaterial({
-    uniforms: {
-      uColor: { value: new THREE.Color(color) },
-      uPower: { value: power },
-      uStrength: { value: strength },
-      uBase: { value: base },
-    },
-    vertexShader: `
-      varying vec3 vViewNormal;
-      varying vec3 vViewPos;
-      void main() {
-        vViewNormal = normalize(normalMatrix * normal);
-        vec4 mv = modelViewMatrix * vec4(position, 1.0);
-        vViewPos = mv.xyz;
-        gl_Position = projectionMatrix * mv;
-      }
-    `,
-    fragmentShader: `
-      uniform vec3 uColor;
-      uniform float uPower;
-      uniform float uStrength;
-      uniform float uBase;
-      varying vec3 vViewNormal;
-      varying vec3 vViewPos;
-      void main() {
-        vec3 viewDir = normalize(-vViewPos);
-        float fresnel = pow(1.0 - abs(dot(normalize(vViewNormal), viewDir)), uPower);
-        gl_FragColor = vec4(uColor, uBase + fresnel * uStrength);
-      }
-    `,
-    transparent: true,
-    blending: THREE.AdditiveBlending,
-    depthWrite: false,
-  });
-  const shell = new THREE.Mesh(geometry, material);
-  shell.scale.setScalar(scale);
-  shell.frustumCulled = false;
-  return shell;
-}
-
-/** 彗星整体视觉：包裹光壳 + 双层辉光 + 离子尾 + 尘埃尾 + 星尘 */
-function makeCometVisual(data, nucleusGeometry) {
+/** 彗星整体视觉：纯光形头部 + 浅蓝射线尾扇 + 宽幅尘尾 + 星尘 */
+function makeCometVisual(data) {
   const r = data.displayRadius;
   const group = new THREE.Group();
 
-  const aura = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: cometGlowTexture(),
-      color: 0x74b7ff,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0.28,
-    })
-  );
-  aura.scale.setScalar(r * 18);
-  group.add(aura);
+  const sprite = (map, color, scale, opacity) => {
+    const s = new THREE.Sprite(
+      new THREE.SpriteMaterial({
+        map,
+        color,
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        opacity,
+      })
+    );
+    s.scale.setScalar(scale);
+    group.add(s);
+    return s;
+  };
 
-  const star = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: cometStarTexture(),
-      color: 0xe2f4ff,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0.52,
-    })
-  );
-  star.scale.setScalar(r * 5.5);
-  group.add(star);
-
-  const core = new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map: cometGlowTexture(),
-      color: 0xffffff,
-      transparent: true,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-      opacity: 0.9,
-    })
-  );
-  core.scale.setScalar(r * 3.6);
-  group.add(core);
-
-  // 贴着花生状轮廓的包裹光：内层薄晕 + 外层柔光边缘
-  const shellInner = makeCometShell(nucleusGeometry, {
-    color: 0xcfeeff,
-    scale: 1.035,
-    power: 2.2,
-    strength: 0.46,
-    base: 0.035,
-  });
-  const shellOuter = makeCometShell(nucleusGeometry, {
-    color: 0x5fb4ff,
-    scale: 1.3,
-    power: 2.6,
-    strength: 0.34,
-  });
-  group.add(shellInner, shellOuter);
+  // 不绘制实体彗核与彗发，头部是一团明亮光点
+  const star = sprite(cometStarTexture(), 0xd6eeff, r * 6, 0.28);
+  const core = sprite(cometGlowTexture(), 0xe8f6ff, r * 3.6, 0.7);
 
   const tails = new THREE.Group();
   group.add(tails);
 
-  const ion = new THREE.Group();
-  const ionCone = makeCometTail({
-    near: "#eaf8ff",
-    far: "#2a63ff",
-    opacity: 0.62,
-    flatten: 0.85,
-    bend: 0.06,
-  });
-  const ionSparks = makeCometSparks(340, {
-    size: 0.016,
+  // 射线尾：一束细长浅蓝光丝，长短、粗细、倾角各不相同
+  const rays = new THREE.Group();
+  const raySpecs = [
+    { near: "#cfe9ff", far: "#5fa8ff", opacity: 0.55, flatten: 0.9, bend: 0.02, width: 0.06, len: 1.0, tiltX: 0, tiltZ: 0 },
+    { near: "#c4e4ff", far: "#6fbaff", opacity: 0.44, flatten: 0.7, bend: 0.06, width: 0.042, len: 1.06, tiltX: 0.05, tiltZ: 0.13 },
+    { near: "#bfe2ff", far: "#4f9fff", opacity: 0.48, flatten: 0.85, bend: -0.04, width: 0.05, len: 0.9, tiltX: -0.06, tiltZ: -0.12 },
+    { near: "#d9efff", far: "#8cc8ff", opacity: 0.32, flatten: 0.5, bend: 0.09, width: 0.028, len: 1.18, tiltX: 0.12, tiltZ: 0.05 },
+    { near: "#c9e7ff", far: "#4794ff", opacity: 0.4, flatten: 0.6, bend: -0.02, width: 0.034, len: 0.98, tiltX: -0.13, tiltZ: 0.04 },
+    { near: "#dff2ff", far: "#7dbfff", opacity: 0.28, flatten: 0.3, bend: 0.01, width: 0.016, len: 1.32, tiltX: 0.08, tiltZ: 0.18 },
+    { near: "#cfeaff", far: "#6aafff", opacity: 0.24, flatten: 0.26, bend: 0.05, width: 0.014, len: 1.38, tiltX: 0.16, tiltZ: -0.1 },
+    { near: "#c2e2ff", far: "#5aa4ff", opacity: 0.48, flatten: 1.0, bend: 0, width: 0.07, len: 0.82, tiltX: -0.03, tiltZ: -0.06 },
+  ];
+  const rayMats = [];
+  for (const spec of raySpecs) {
+    const cone = makeCometTail({
+      near: spec.near,
+      far: spec.far,
+      opacity: spec.opacity,
+      flatten: spec.flatten,
+      bend: spec.bend,
+    });
+    cone.scale.set(spec.width, spec.len, spec.width);
+    cone.rotation.set(spec.tiltX, 0, spec.tiltZ);
+    cone.material.userData.baseOpacity = spec.opacity;
+    rayMats.push(cone.material);
+    rays.add(cone);
+  }
+  const raySparks = makeCometSparks(380, {
+    size: 0.015,
     near: "#ffffff",
-    far: "#3f7dff",
-    spread: 0.55,
-    bend: 0.06,
-    flatten: 0.85,
+    far: "#9fd4ff",
+    spread: 0.07,
+    bend: 0.05,
+    flatten: 0.9,
   });
-  ion.add(ionCone, ionSparks);
-  tails.add(ion);
+  rays.add(raySparks);
+  tails.add(rays);
 
-  const dust = new THREE.Group();
-  dust.rotation.z = 0.5;
-  const dustCone = makeCometTail({
-    near: "#fff2d0",
-    far: "#ffa04a",
-    opacity: 0.46,
-    flatten: 1.5,
-    bend: 0.8,
+  // 宽幅尘尾：三层浅蓝扇形薄纱错落叠置
+  const wide = new THREE.Group();
+  wide.rotation.z = 0.42;
+  const wideSpecs = [
+    { near: "#c9e7ff", far: "#6fb2ff", opacity: 0.32, flatten: 2.0, bend: 0.85, width: 0.22, len: 0.92, tilt: 0 },
+    { near: "#bfe0ff", far: "#5aa6ff", opacity: 0.24, flatten: 1.5, bend: 1.05, width: 0.16, len: 1.02, tilt: 0.1 },
+    { near: "#d5edff", far: "#8cc8ff", opacity: 0.2, flatten: 2.5, bend: 0.62, width: 0.26, len: 0.8, tilt: -0.09 },
+  ];
+  const wideMats = [];
+  for (const spec of wideSpecs) {
+    const cone = makeCometTail({
+      near: spec.near,
+      far: spec.far,
+      opacity: spec.opacity,
+      flatten: spec.flatten,
+      bend: spec.bend,
+    });
+    cone.scale.set(spec.width, spec.len, spec.width);
+    cone.rotation.z = spec.tilt;
+    cone.material.userData.baseOpacity = spec.opacity;
+    wideMats.push(cone.material);
+    wide.add(cone);
+  }
+  const wideSparks = makeCometSparks(300, {
+    size: 0.022,
+    near: "#f5fcff",
+    far: "#8fc9ff",
+    spread: 0.16,
+    bend: 0.85,
+    flatten: 2.1,
   });
-  const dustSparks = makeCometSparks(260, {
-    size: 0.024,
-    near: "#ffedc2",
-    far: "#ff8438",
-    spread: 0.78,
-    bend: 0.7,
-    flatten: 1.5,
-  });
-  dust.add(dustCone, dustSparks);
-  tails.add(dust);
+  wide.add(wideSparks);
+  tails.add(wide);
 
   return {
     group,
     tails,
-    aura,
     star,
     core,
-    shellInner,
-    shellOuter,
-    ion,
-    dust,
-    ionCone,
-    ionSparks,
-    dustCone,
-    dustSparks,
+    rays,
+    wide,
+    rayMats,
+    wideMats,
+    raySparks,
+    wideSparks,
   };
 }
 
@@ -528,46 +432,6 @@ export class SolarSystem {
     if (data.tint) material.color.set(data.tint);
     if (!texture && !data.tint) material.color.set(data.color || "#aaaaaa");
     if (data.id === "earth") this._addNightLights(material);
-    return material;
-  }
-
-  /** 彗核材质：深色岩屑 + 世界空间菲涅耳轮廓光，突出不规则剪影 */
-  _makeCometMaterial(data) {
-    const material = this._makeStandardMaterial(data, nucleusTexture());
-    material.onBeforeCompile = (shader) => {
-      shader.uniforms.rimColor = { value: new THREE.Color(0x4f9fe0) };
-      shader.uniforms.rimStrength = { value: 0.85 };
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-          varying vec3 vRimWorldPos;
-          varying vec3 vRimWorldNormal;`
-        )
-        .replace(
-          "#include <begin_vertex>",
-          `#include <begin_vertex>
-          vRimWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
-          vRimWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-          uniform vec3 rimColor;
-          uniform float rimStrength;
-          varying vec3 vRimWorldPos;
-          varying vec3 vRimWorldNormal;`
-        )
-        .replace(
-          "#include <emissivemap_fragment>",
-          `#include <emissivemap_fragment>
-          vec3 rimViewDir = normalize(cameraPosition - vRimWorldPos);
-          float rim = pow(1.0 - clamp(dot(normalize(vRimWorldNormal), rimViewDir), 0.0, 1.0), 2.4);
-          totalEmissiveRadiance += rimColor * rim * rimStrength;`
-        );
-    };
-    material.needsUpdate = true;
     return material;
   }
 
@@ -695,19 +559,17 @@ export class SolarSystem {
     tiltGroup.add(visualGroup);
 
     const isComet = data.type === "comet";
-    const geometry = bodyGeometry(data, 48, 36);
-    const mesh = new THREE.Mesh(
-      geometry,
-      isComet
-        ? this._makeCometMaterial(data)
-        : this._makeStandardMaterial(data, this.texColor(data.texture))
-    );
-    visualGroup.add(mesh);
-
+    let mesh = null;
     let comet = null;
     if (isComet) {
-      comet = makeCometVisual(data, geometry);
+      comet = makeCometVisual(data);
       visualGroup.add(comet.group);
+    } else {
+      mesh = new THREE.Mesh(
+        bodyGeometry(data, 48, 36),
+        this._makeStandardMaterial(data, this.texColor(data.texture))
+      );
+      visualGroup.add(mesh);
     }
 
     if (data.hasClouds) {
@@ -923,7 +785,7 @@ export class SolarSystem {
       const { position, radius } = planetaryState(entry.data.elements, jd);
       const s = orbitUnits(radius, this.mode) / radius;
       entry.anchor.position.set(position.x * s, position.z * s, -position.y * s);
-      entry.mesh.rotation.y = spinAngle(jd, entry.data.rotationHours);
+      if (entry.mesh) entry.mesh.rotation.y = spinAngle(jd, entry.data.rotationHours);
       if (entry.id === "earth" && this.cloudMesh) {
         this.cloudMesh.rotation.y = entry.mesh.rotation.y * 1.08 + 1.7;
       }
@@ -938,28 +800,34 @@ export class SolarSystem {
         const pulse = 1 + 0.055 * Math.sin(jd * 9.0);
         const shimmer = 0.9 + 0.08 * Math.sin(jd * 23.0);
 
-        c.ion.scale.set(len * 0.1, len * 1.05, len * 0.1);
-        c.dust.scale.set(len * 0.24, len * 0.82, len * 0.24);
-        c.ion.rotation.y = jd * 0.5;
-        c.dust.rotation.y = -jd * 0.32;
+        c.rays.rotation.y = Math.sin(jd * 0.15) * 0.05;
+        c.rays.scale.setScalar(len);
+        c.wide.rotation.y = Math.sin(jd * 0.11 + 1.2) * 0.06;
+        c.wide.scale.setScalar(len * 0.9);
 
-        c.ionCone.material.opacity = Math.min(0.64, 0.42 * activity);
-        c.dustCone.material.opacity = Math.min(0.62, 0.5 * activity);
-        c.ionSparks.material.opacity = Math.min(0.9, 0.56 * activity) * shimmer;
-        c.dustSparks.material.opacity = Math.min(0.82, 0.5 * activity) * shimmer;
+        const glowScale = 0.72 + 0.34 * activity;
+        c.rayMats.forEach((material, i) => {
+          material.uniforms.uOpacity.value = Math.min(
+            0.62,
+            material.userData.baseOpacity *
+              glowScale *
+              (0.94 + 0.06 * Math.sin(jd * 6.0 + i * 1.7))
+          );
+        });
+        for (const material of c.wideMats) {
+          material.uniforms.uOpacity.value = Math.min(
+            0.32,
+            material.userData.baseOpacity * glowScale
+          );
+        }
+        c.raySparks.material.opacity = Math.min(0.8, 0.48 * activity) * shimmer;
+        c.wideSparks.material.opacity = Math.min(0.6, 0.36 * activity) * shimmer;
 
         const r = entry.data.displayRadius;
-        c.aura.scale.setScalar(r * 14 * (0.9 + 0.14 * activity) * pulse);
-        c.aura.material.opacity = Math.min(0.26, 0.12 + 0.06 * activity);
-        c.star.scale.setScalar(r * 5.5 * pulse);
-        c.star.material.opacity = Math.min(0.55, 0.28 + 0.09 * activity);
+        c.star.scale.setScalar(r * 6 * pulse);
+        c.star.material.opacity = Math.min(0.4, 0.2 + 0.08 * activity);
         c.star.material.rotation = jd * 0.12;
         c.core.scale.setScalar(r * 3.6 * (1 + 0.07 * Math.sin(jd * 13.0)));
-        const wrapGlow = (0.9 + 0.16 * activity) * pulse;
-        c.shellInner.material.uniforms.uStrength.value = 0.46 * wrapGlow;
-        c.shellInner.material.uniforms.uBase.value = 0.035 * wrapGlow;
-        c.shellOuter.material.uniforms.uStrength.value = 0.34 * wrapGlow;
-        c.shellOuter.scale.setScalar(1.3 * (0.98 + 0.025 * Math.sin(jd * 7.0)));
       }
     }
 

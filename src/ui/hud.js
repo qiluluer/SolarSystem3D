@@ -386,7 +386,7 @@ export function createHUD({
         "卫星轨道经过对数压缩展示（保留真实轨道半径的排序关系）；数值为真实观测值。";
     } else if (kind === "comet") {
       infoNote.textContent =
-        "彗核与彗尾为示意：彗核尺寸经过放大，彗尾方向始终背向太阳，长度与亮度随日心距变化。";
+        "彗星以纯光形示意：不绘制实体彗核与彗发，光尾方向始终背向太阳，长度与亮度随日心距变化。";
     } else {
       infoNote.textContent =
         scaleMode === "visual"
