@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="description"
+      content="基于 Three.js 的交互式 3D 太阳系：真实开普勒轨道、真实贴图、时间流速控制与星球聚焦浏览。"
+    />
+    <title>3D 太阳系 · Solar System 3D</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="scene"></canvas>
+      <div id="label-layer"></div>
+      <div id="hud"></div>
+      <div id="loading">
+        <div class="loading__sun"></div>
+        <p>正在构建太阳系…</p>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
