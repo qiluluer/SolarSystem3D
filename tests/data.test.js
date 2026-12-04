@@ -136,4 +136,24 @@ describe("物理数据合理性", () => {
       expect(body.color).toMatch(/^#[0-9a-fA-F]{6}$/);
     }
   });
+
+  it("不规则小天体带有非球形的三轴形变数据", () => {
+    const irregular = ["phobos", "deimos", "vesta", "haumea", "proteus", "halley"];
+    for (const id of irregular) {
+      const body = PLANETS.find((p) => p.id === id) || MOONS.find((m) => m.id === id);
+      expect(body, `缺少天体 ${id}`).toBeDefined();
+      expect(body.shape, `${id} 缺少 shape`).toBeDefined();
+      expect(body.shape.scale).toHaveLength(3);
+      expect(body.shape.scale.some((s) => Math.abs(s - 1) > 0.05)).toBe(true);
+      expect(body.shape.lumps).toBeGreaterThan(0);
+    }
+  });
+
+  it("哈雷彗星核的显示半径已缩小，卫星均有贴图", () => {
+    const halley = PLANETS.find((p) => p.id === "halley");
+    expect(halley.displayRadius).toBeLessThanOrEqual(0.1);
+    for (const moon of MOONS) {
+      expect(moon.texture, `${moon.id} 缺少贴图`).toBeTruthy();
+    }
+  });
 });

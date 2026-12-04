@@ -30,6 +30,7 @@ const TEXTURE_MANIFEST = {
   titan: "titan.jpg",
   enceladus: "enceladus.jpg",
   triton: "triton.jpg",
+  proteus: "proteus.jpg",
   phobos: "phobos.jpg",
   deimos: "deimos.jpg",
   ceres: "ceres.jpg",

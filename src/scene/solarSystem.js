@@ -115,6 +115,42 @@ function nucleusTexture() {
 
 const TAIL_AXIS = new THREE.Vector3(0, -1, 0);
 
+/**
+ * 不规则天体几何：按真实三轴比例拉伸球体，再叠加确定性的多频起伏，
+ * 让火卫一、灶神星、妊神星等呈现非球形轮廓。纹理仍按经纬度映射。
+ */
+function bodyGeometry(data, segments = 48, rings = 36) {
+  const radius = data.displayRadius;
+  const geometry = new THREE.SphereGeometry(radius, segments, rings);
+  const shape = data.shape;
+  if (!shape) return geometry;
+
+  const [sx, sy, sz] = shape.scale || [1, 1, 1];
+  const amp = shape.lumps ?? 0;
+  const seed = shape.seed ?? 0;
+  const pos = geometry.attributes.position;
+  const v = new THREE.Vector3();
+  for (let i = 0; i < pos.count; i += 1) {
+    v.fromBufferAttribute(pos, i);
+    const x = v.x / radius;
+    const y = v.y / radius;
+    const z = v.z / radius;
+    const ripple =
+      Math.sin(2.6 * x + seed) *
+        Math.sin(2.2 * y + seed * 1.3) *
+        Math.sin(2.4 * z + seed * 0.7) +
+      0.45 *
+        Math.sin(5.1 * x + seed * 1.7) *
+        Math.sin(4.6 * y + 1.2) *
+        Math.sin(5.3 * z + seed * 2.1) +
+      0.25 * Math.sin(8.2 * (x + y + z) + seed * 3.1);
+    const n = 1 + amp * ripple;
+    pos.setXYZ(i, x * radius * n * sx, y * radius * n * sy, z * radius * n * sz);
+  }
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 /** 彗尾：顶点色渐隐的开口圆锥，加色混合，近彗核亮、末端透明消失 */
 function makeCometTail() {
   const geometry = new THREE.ConeGeometry(0.34, 1, 24, 1, true);
@@ -268,10 +304,9 @@ export class SolarSystem {
     const isComet = data.type === "comet";
     const meshTexture = isComet ? nucleusTexture() : this.texColor(data.texture);
     const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(data.displayRadius, 48, 36),
+      bodyGeometry(data, 48, 36),
       this._makeStandardMaterial(data, meshTexture)
     );
-    if (isComet) mesh.scale.set(1.35, 0.82, 1.0);
     visualGroup.add(mesh);
 
     let coma = null;
@@ -418,7 +453,7 @@ export class SolarSystem {
       holder.add(orbiter);
 
       const mesh = new THREE.Mesh(
-        new THREE.SphereGeometry(data.displayRadius, 32, 24),
+        bodyGeometry(data, data.shape ? 48 : 32, data.shape ? 36 : 24),
         this._makeStandardMaterial(data, this.texColor(data.texture))
       );
       mesh.position.x = orbitRadius;

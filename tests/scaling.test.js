@@ -4,6 +4,7 @@ import {
   satelliteOrbitUnits,
   bodyRadius,
   AU_SCALE,
+  VISUAL_AU_SCALE,
   DIST_EXPONENT,
   SIZE_FACTOR,
 } from "../src/core/scaling.js";
@@ -16,9 +17,10 @@ import {
 } from "../src/data/bodies.js";
 
 describe("距离映射", () => {
-  it("1 AU 在两种模式下都映射到 25 单位", () => {
-    expect(orbitUnits(1, "visual")).toBe(AU_SCALE);
+  it("1 AU 在真实模式映射到 25 单位、视觉模式映射到 34 单位", () => {
+    expect(orbitUnits(1, "visual")).toBe(VISUAL_AU_SCALE);
     expect(orbitUnits(1, "true")).toBe(AU_SCALE);
+    expect(VISUAL_AU_SCALE).toBeGreaterThan(AU_SCALE);
   });
 
   it("视觉压缩模式严格单调递增", () => {
@@ -62,7 +64,20 @@ describe("卫星轨道与天体半径", () => {
     );
     const ratio = moon.orbitKm / earth.radiusKm;
     expect(units).toBeGreaterThan(earth.displayRadius * 2);
-    expect(units).toBeCloseTo(0.86 * (2.2 + 0.62 * Math.log(ratio)), 9);
+    expect(units).toBeCloseTo(0.86 * (1.95 + 0.4 * Math.log(ratio)), 9);
+  });
+
+  it("月球的显示轨道与金星轨道之间留有明显空隙", () => {
+    const moon = MOONS.find((m) => m.id === "moon");
+    const earth = PLANETS.find((p) => p.id === "earth");
+    const venus = PLANETS.find((p) => p.id === "venus");
+    const moonOrbit = satelliteOrbitUnits(
+      moon.orbitKm,
+      earth.radiusKm,
+      earth.displayRadius
+    );
+    const gap = orbitUnits(earth.elements.a, "visual") - orbitUnits(venus.elements.a, "visual");
+    expect(gap - moonOrbit).toBeGreaterThan(1.5);
   });
 
   it("伽利略卫星的显示轨道顺序与真实顺序一致", () => {

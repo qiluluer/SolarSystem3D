@@ -11,6 +11,8 @@
 export const AU_KM = 149_597_870.7;
 export const J2000 = 2_451_545.0;
 
+/** shape：不规则天体的三轴比例（相对 displayRadius）与起伏幅度，用于顶点形变 */
+
 export const SUN = {
   id: "sun",
   name: "太阳",
@@ -284,6 +286,7 @@ export const PLANETS = [
     obliquityDeg: 0,
     displayRadius: 0.27,
     texture: "haumea",
+    shape: { scale: [1.35, 0.67, 0.95], lumps: 0.03, seed: 8.4 },
     color: "#d9d2c6",
     elements: {
       a: 43.06029024, e: 0.19444301, i: 28.20847393,
@@ -329,6 +332,7 @@ export const PLANETS = [
     displayRadius: 0.16,
     texture: "vesta",
     tint: "#d8cbb8",
+    shape: { scale: [1.09, 0.85, 1.06], lumps: 0.045, seed: 6.1 },
     color: "#b0a596",
     elements: {
       a: 2.36136597, e: 0.09020374, i: 7.14392555,
@@ -349,8 +353,9 @@ export const PLANETS = [
     radiusKm: 5.5,
     rotationHours: 52.8,
     obliquityDeg: 0,
-    displayRadius: 0.14,
+    displayRadius: 0.1,
     color: "#9fd4e8",
+    shape: { scale: [1.35, 0.78, 0.95], lumps: 0.15, seed: 5.2 },
     elements: {
       a: 17.92863505, e: 0.967936, i: 162.19053004,
       L: 237.230687, peri: 171.340379, node: 59.09894721,
@@ -383,12 +388,14 @@ export const MOONS = [
     id: "phobos", name: "火卫一", en: "Phobos", parent: "mars",
     radiusKm: 11.3, orbitKm: 9_376, periodDays: 0.318910,
     displayRadius: 0.085, texture: "phobos", color: "#9a8578",
+    shape: { scale: [1.2, 0.82, 0.98], lumps: 0.13, seed: 2.1 },
     desc: "火星内侧的小卫星，形状不规则、布满沟槽，正以约 1.8 cm/年的速度缓慢靠近火星。",
   },
   {
     id: "deimos", name: "火卫二", en: "Deimos", parent: "mars",
     radiusKm: 6.2, orbitKm: 23_463, periodDays: 1.262441,
     displayRadius: 0.07, texture: "deimos", color: "#8f8073",
+    shape: { scale: [1.18, 0.87, 0.95], lumps: 0.08, seed: 4.3 },
     desc: "火星的外侧小卫星，直径仅约 12 km，表面覆盖厚厚风化层，外观比火卫一平滑得多。",
   },
   {
@@ -437,7 +444,8 @@ export const MOONS = [
   {
     id: "proteus", name: "海卫八", en: "Proteus", parent: "neptune",
     radiusKm: 210, orbitKm: 117_647, periodDays: 1.122315,
-    displayRadius: 0.06, color: "#7d7f80",
+    displayRadius: 0.06, texture: "proteus", color: "#7d7f80",
+    shape: { scale: [1.05, 0.97, 0.98], lumps: 0.1, seed: 3.7 },
     desc: "海王星第二大卫星，形状不规则、表面布满撞击坑，是太阳系反射率最低的天体之一。",
   },
   {
@@ -501,5 +509,3 @@ export const BELTS = {
   },
 };
 
-/** 卫星轨道在屏幕上的显示半径系数（见 README 比例说明） */
-export const SATELLITE_ORBIT_FACTORS = { base: 2.2, log: 0.62 };

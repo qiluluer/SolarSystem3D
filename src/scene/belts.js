@@ -6,7 +6,12 @@
  * CPU 每帧不需要更新任何粒子位置，数万颗粒子只花一次 GPU draw call。
  */
 import * as THREE from "three";
-import { AU_SCALE, DIST_EXPONENT, orbitUnits } from "../core/scaling.js";
+import {
+  AU_SCALE,
+  VISUAL_AU_SCALE,
+  DIST_EXPONENT,
+  orbitUnits,
+} from "../core/scaling.js";
 
 const VERTEX_SHADER = /* glsl */ `
   uniform float uTimeDays;
@@ -26,9 +31,10 @@ const VERTEX_SHADER = /* glsl */ `
 
   const float TWO_PI = 6.28318530718;
   const float AU_SCALE = ${AU_SCALE.toFixed(1)};
+  const float VISUAL_AU_SCALE = ${VISUAL_AU_SCALE.toFixed(1)};
 
   void main() {
-    float rVisual = AU_SCALE * pow(aRadius, ${DIST_EXPONENT.toFixed(2)});
+    float rVisual = VISUAL_AU_SCALE * pow(aRadius, ${DIST_EXPONENT.toFixed(2)});
     float rTrue = AU_SCALE * aRadius;
     float r = mix(rVisual, rTrue, uMode);
     float localScale = r / aRadius;
