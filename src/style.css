@@ -802,6 +802,11 @@ input[type="range"]::-moz-range-thumb {
     max-height: 38vh;
   }
 
+  /* 导航栏打开时介绍浮层让出左侧宽度，避免重叠 */
+  #hud.nav-open .info {
+    left: 236px;
+  }
+
   .top-actions {
     top: 14px;
     right: 14px;

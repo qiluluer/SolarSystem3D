@@ -190,6 +190,7 @@ export function createHUD({
 
   function applyNavMode() {
     nav.classList.toggle("is-open", navOpen);
+    root.classList.toggle("nav-open", navOpen);
     navBtn.classList.toggle("is-on", navOpen);
     navBtn.setAttribute("aria-pressed", String(navOpen));
   }
