@@ -328,8 +328,50 @@ function makeCometSparks(count, { size, near, far, spread = 0.6, bend = 0.1, fla
   return points;
 }
 
-/** 彗星整体视觉：双层辉光 + 离子尾 + 尘埃尾 + 星尘 */
-function makeCometVisual(data) {
+/** 包裹彗核的辉光壳：与彗核同源几何，菲涅尔权重让光贴住轮廓起伏 */
+function makeCometShell(geometry, { color, scale, power, strength, base = 0 }) {
+  const material = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Color(color) },
+      uPower: { value: power },
+      uStrength: { value: strength },
+      uBase: { value: base },
+    },
+    vertexShader: `
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      void main() {
+        vViewNormal = normalize(normalMatrix * normal);
+        vec4 mv = modelViewMatrix * vec4(position, 1.0);
+        vViewPos = mv.xyz;
+        gl_Position = projectionMatrix * mv;
+      }
+    `,
+    fragmentShader: `
+      uniform vec3 uColor;
+      uniform float uPower;
+      uniform float uStrength;
+      uniform float uBase;
+      varying vec3 vViewNormal;
+      varying vec3 vViewPos;
+      void main() {
+        vec3 viewDir = normalize(-vViewPos);
+        float fresnel = pow(1.0 - abs(dot(normalize(vViewNormal), viewDir)), uPower);
+        gl_FragColor = vec4(uColor, uBase + fresnel * uStrength);
+      }
+    `,
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const shell = new THREE.Mesh(geometry, material);
+  shell.scale.setScalar(scale);
+  shell.frustumCulled = false;
+  return shell;
+}
+
+/** 彗星整体视觉：包裹光壳 + 双层辉光 + 离子尾 + 尘埃尾 + 星尘 */
+function makeCometVisual(data, nucleusGeometry) {
   const r = data.displayRadius;
   const group = new THREE.Group();
 
@@ -371,6 +413,22 @@ function makeCometVisual(data) {
   );
   core.scale.setScalar(r * 3.6);
   group.add(core);
+
+  // 贴着花生状轮廓的包裹光：内层薄晕 + 外层柔光边缘
+  const shellInner = makeCometShell(nucleusGeometry, {
+    color: 0xcfeeff,
+    scale: 1.035,
+    power: 2.2,
+    strength: 0.46,
+    base: 0.035,
+  });
+  const shellOuter = makeCometShell(nucleusGeometry, {
+    color: 0x5fb4ff,
+    scale: 1.3,
+    power: 2.6,
+    strength: 0.34,
+  });
+  group.add(shellInner, shellOuter);
 
   const tails = new THREE.Group();
   group.add(tails);
@@ -420,6 +478,8 @@ function makeCometVisual(data) {
     aura,
     star,
     core,
+    shellInner,
+    shellOuter,
     ion,
     dust,
     ionCone,
@@ -635,8 +695,9 @@ export class SolarSystem {
     tiltGroup.add(visualGroup);
 
     const isComet = data.type === "comet";
+    const geometry = bodyGeometry(data, 48, 36);
     const mesh = new THREE.Mesh(
-      bodyGeometry(data, 48, 36),
+      geometry,
       isComet
         ? this._makeCometMaterial(data)
         : this._makeStandardMaterial(data, this.texColor(data.texture))
@@ -645,7 +706,7 @@ export class SolarSystem {
 
     let comet = null;
     if (isComet) {
-      comet = makeCometVisual(data);
+      comet = makeCometVisual(data, geometry);
       visualGroup.add(comet.group);
     }
 
@@ -894,6 +955,11 @@ export class SolarSystem {
         c.star.material.opacity = Math.min(0.55, 0.28 + 0.09 * activity);
         c.star.material.rotation = jd * 0.12;
         c.core.scale.setScalar(r * 3.6 * (1 + 0.07 * Math.sin(jd * 13.0)));
+        const wrapGlow = (0.9 + 0.16 * activity) * pulse;
+        c.shellInner.material.uniforms.uStrength.value = 0.46 * wrapGlow;
+        c.shellInner.material.uniforms.uBase.value = 0.035 * wrapGlow;
+        c.shellOuter.material.uniforms.uStrength.value = 0.34 * wrapGlow;
+        c.shellOuter.scale.setScalar(1.3 * (0.98 + 0.025 * Math.sin(jd * 7.0)));
       }
     }
 
