@@ -373,7 +373,6 @@ npm test
 
 - 公开仓库：**https://github.com/qiluluer/SolarSystem3D**（只读公开，可在线查阅提交历史与标签）
 - 最终提交版本：标签 **`v1.0.0`**（本仓库对应 commit 以该标签为准）
-- 提交文档：Word 版 [最终提交文档.docx](docs/最终提交文档.docx) 与 Markdown 版 [最终提交文档.md](docs/最终提交文档.md)（含可评阅版本说明与作业要求对照）
 - 开发/验证环境：Windows 10/11 x64，Node 26.14.0（亦兼容 ≥ 20.19），Edge 无头截图，1600×1000
 - 无外部服务依赖；`npm install && npm run dev` 即可完整复现
 - 演示步骤：见[操作方式](#操作方式)，截图见 [`docs/screenshots/`](docs/screenshots/)
