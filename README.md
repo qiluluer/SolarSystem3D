@@ -1,5 +1,9 @@
 # SolarSystem3D · 交互式 3D 太阳系
 
+[![CI](https://github.com/qiluluer/SolarSystem3D/actions/workflows/ci.yml/badge.svg)](https://github.com/qiluluer/SolarSystem3D/actions/workflows/ci.yml)
+[![Tests](https://img.shields.io/badge/tests-55%20passed-brightgreen)](tests/)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 > 2026 秋季《计算机基础》课程大作业
 > 参考「从细胞到奇点」(Cell to Singularity) 超越玩法中的太阳系，使用 Three.js 实现的浏览器 3D 太阳系。行星位置由 JPL 近似轨道根数实时计算，支持聚焦浏览、真实自转/公转与时间流速控制。
 
@@ -9,7 +13,9 @@
 
 - [项目背景与目标](#项目背景与目标)
 - [功能一览](#功能一览)
+- [作业验收清单](#作业验收清单)
 - [演示截图](#演示截图)
+- [截图清单](#截图清单)
 - [安装与运行](#安装与运行)
 - [操作方式](#操作方式)
 - [课程知识与核心设计](#课程知识与核心设计)
@@ -50,6 +56,23 @@
 | 环带 | 小行星带 4 500 粒、柯伊伯带 30 000 粒岩石精灵，GPU 顶点着色器一次绘制；聚焦后镜头进入环带内部；整体可点击聚焦 |
 | 辅助显示 | 轨道线、名称标签可分别开关；顶部「模式切换」弹出面板集中收纳比例模式、简洁模式与两项显示开关，点击面板外或 `×` 收起；窄屏默认收起导航侧栏（可由顶部按钮展开），信息面板变为底部卡片，侧栏展开时卡片自动右移让位、互不遮挡 |
 
+## 作业验收清单
+
+对照课程大作业要求逐项自查，条目中的链接可直达实现位置与证据：
+
+- [x] **3D 太阳系网站（黑色背景）**：Three.js + WebGL，深空黑底星空，参考「从细胞到奇点」超越模式的观感 —— 见[总览截图](docs/screenshots/overview.png)
+- [x] **真实贴图**：33 张探测数据制作的反照率/颜色贴图，来源、作者、许可逐文件记录 —— 见 [`public/textures/CREDITS.md`](public/textures/CREDITS.md)
+- [x] **真实公转轨道**：JPL J2000 轨道根数 + 开普勒方程逐帧求解，高偏心率（哈雷彗星 e≈0.97）收敛与残差有测试覆盖 —— 见 [`src/core/astronomy.js`](src/core/astronomy.js)、[`tests/astronomy.test.js`](tests/astronomy.test.js)
+- [x] **真实自转**：按真实自转周期与轴倾角旋转，含金星/天王星/冥王星大倾角与海卫一逆行 —— 见 [`src/data/bodies.js`](src/data/bodies.js)
+- [x] **接近真实的比例**：「视觉压缩 / 真实距离」双模式，天体半径独立缩放，界面明确提示当前模式与取舍 —— 见 [`src/core/scaling.js`](src/core/scaling.js)
+- [x] **点击聚焦并绕天体观察**：点击天体/标签/导航栏平滑聚焦，拖拽绕天体旋转，聚焦时镜头跟随公转不抖动 —— 见 [`src/scene/focusController.js`](src/scene/focusController.js)
+- [x] **退出聚焦**：`Esc` 或右上角「退出聚焦」返回进入前机位 —— 见 [`src/ui/hud.js`](src/ui/hud.js)
+- [x] **时间流速控制**：默认 1 小时/秒，对数滑块 + 6 档预设（实时 → 1500 天/秒）+ 空格暂停 + 「回到今天」 —— 见 [`src/core/timeController.js`](src/core/timeController.js)、[`tests/time.test.js`](tests/time.test.js)
+- [x] **README 含来源与 AI 声明**：外部资源许可逐项列出，AI 使用范围如实声明 —— 见[文末声明](#来源许可与-ai-使用声明)
+- [x] **单元测试**：55 个 Vitest 测试全部通过；GitHub Actions 在每次推送时自动执行安装、测试与构建 —— 见 [`tests/`](tests/)、[`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+- [x] **界面截图**：17 张交互过程截图存档，见[截图清单](#截图清单)
+- [x] **版本管理**：完整提交历史与最终标签 `v1.0.0` —— 见[仓库标签页](https://github.com/qiluluer/SolarSystem3D/tags)
+
 ## 演示截图
 
 | 聚焦土星（真实贴图与环） | 聚焦地球（含月球与信息面板关闭按钮） |
@@ -76,7 +99,29 @@
 | :---: | :---: |
 | ![时间控制](docs/screenshots/time-controls.png) | ![真实距离](docs/screenshots/true-distance-mode.png) |
 
-更多截图见 [`docs/screenshots/`](docs/screenshots/)：木星、月球、火星、小行星带聚焦视图等。
+## 截图清单
+
+`docs/screenshots/` 共 17 张，全部由无头 Edge 在 1600×1000 下自动生成：
+
+| 文件 | 内容 |
+| :--- | :--- |
+| [`overview.png`](docs/screenshots/overview.png) | 总览：视觉压缩模式下的完整太阳系（默认 1 小时/秒） |
+| [`focus-saturn.png`](docs/screenshots/focus-saturn.png) | 聚焦土星：真实贴图与环 |
+| [`focus-earth.png`](docs/screenshots/focus-earth.png) | 聚焦地球：含月球与信息面板 |
+| [`info-panel-closed.png`](docs/screenshots/info-panel-closed.png) | 关闭介绍面板后继续观察 |
+| [`focus-jupiter.png`](docs/screenshots/focus-jupiter.png) | 聚焦木星 |
+| [`focus-moon.png`](docs/screenshots/focus-moon.png) | 聚焦月球 |
+| [`focus-mars.png`](docs/screenshots/focus-mars.png) | 聚焦火星 |
+| [`focus-asteroid-belt.png`](docs/screenshots/focus-asteroid-belt.png) | 聚焦小行星带（镜头进入环带内部） |
+| [`focus-kuiper-belt.png`](docs/screenshots/focus-kuiper-belt.png) | 聚焦柯伊伯带（整体实体） |
+| [`time-controls.png`](docs/screenshots/time-controls.png) | 时间控制：已暂停，1 周/秒 |
+| [`true-distance-mode.png`](docs/screenshots/true-distance-mode.png) | 真实距离模式与提示条 |
+| [`focus-comet.png`](docs/screenshots/focus-comet.png) | 哈雷彗星：2061 年近日点附近的浅蓝光尾 |
+| [`focus-eris.png`](docs/screenshots/focus-eris.png) | 聚焦阋神星（虚构贴图） |
+| [`focus-titania.png`](docs/screenshots/focus-titania.png) | 聚焦天卫三（未测绘区合成地形补齐） |
+| [`simple-mode.png`](docs/screenshots/simple-mode.png) | 简洁模式（隐藏名称标签与轨道线） |
+| [`earth-night-lights.png`](docs/screenshots/earth-night-lights.png) | 地球夜面城市灯光 |
+| [`nav-mode.png`](docs/screenshots/nav-mode.png) | 导航模式（切换天体后侧栏保持展开） |
 
 ## 安装与运行
 
@@ -231,6 +276,7 @@ speed = MIN · (MAX / MIN)^(slider / 1000)
 
 ```text
 SolarSystem3D/
+├── .github/workflows/ci.yml   # GitHub Actions：安装 → 测试 → 构建
 ├── src/
 │   ├── core/            # astronomy.js / scaling.js / timeController.js
 │   ├── data/bodies.js   # 天体表与 JPL 轨道根数
@@ -242,11 +288,13 @@ SolarSystem3D/
 │   ├── textures/        # 33 张贴图 + CREDITS.md
 │   └── favicon.svg
 ├── tests/               # 4 个 Vitest 测试文件，55 个测试
-├── docs/screenshots/    # README 与演示用截图
+├── docs/screenshots/    # 17 张演示截图
 ├── index.html
 ├── package.json
+├── package-lock.json
 ├── vite.config.js
 ├── LICENSE
+├── .gitignore
 └── README.md
 ```
 
@@ -257,6 +305,8 @@ SolarSystem3D/
 ```bash
 npm test
 ```
+
+**持续集成**：GitHub Actions 在每次推送与 PR 时执行 `npm ci → npm test → npm run build`（[`.github/workflows/ci.yml`](.github/workflows/ci.yml)），仓库页顶部展示 CI 徽章。
 
 **实际结果（2026-12-04）**
 
@@ -321,6 +371,7 @@ npm test
 
 ## 版本与复现条件
 
+- 公开仓库：**https://github.com/qiluluer/SolarSystem3D**（只读公开，可在线查阅提交历史与标签）
 - 最终提交版本：标签 **`v1.0.0`**（本仓库对应 commit 以该标签为准）
 - 开发/验证环境：Windows 10/11 x64，Node 26.14.0（亦兼容 ≥ 20.19），Edge 无头截图，1600×1000
 - 无外部服务依赖；`npm install && npm run dev` 即可完整复现
