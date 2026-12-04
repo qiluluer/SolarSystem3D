@@ -9,6 +9,11 @@ import {
   sliderToSpeed,
   speedToSlider,
 } from "../core/timeController.js";
+import {
+  AU_SCALE,
+  VISUAL_AU_SCALE,
+  DIST_EXPONENT,
+} from "../core/scaling.js";
 
 const TYPE_LABEL = {
   star: "恒星",
@@ -68,11 +73,22 @@ export function createHUD({
   // —— 左侧导航 ——
   const nav = el("nav", "nav panel");
   const bodyCount = navGroups.reduce((sum, group) => sum + group.items.length, 0);
-  const navHead = el(
-    "div",
-    "nav__head",
-    `<span>天体导航</span><span>${bodyCount}</span>`
-  );
+  let navOpen = window.innerWidth > 940;
+  const navHead = el("div", "nav__head");
+  navHead.appendChild(el("span", "", "天体导航"));
+  const navMeta = el("span", "nav__meta");
+  navMeta.appendChild(el("span", "nav__count", String(bodyCount)));
+  const navClose = el("button", "nav__close", "×");
+  navClose.type = "button";
+  navClose.id = "nav-close";
+  navClose.title = "关闭导航模式";
+  navClose.setAttribute("aria-label", "关闭导航模式");
+  navClose.addEventListener("click", () => {
+    navOpen = false;
+    applyNavMode();
+  });
+  navMeta.appendChild(navClose);
+  navHead.appendChild(navMeta);
   const navList = el("div", "nav__list");
   navList.innerHTML = "";
 
@@ -126,16 +142,22 @@ export function createHUD({
   const orbitSwitch = makeSwitchRow("轨道线", true, onToggleOrbits);
   const labelSwitch = makeSwitchRow("名称标签", true, onToggleLabels);
   // 简洁模式 = 同时隐藏名称标签与轨道线，二者任一恢复即自动退出
-  const simpleSwitch = makeSwitchRow("简洁模式", false, (on) => {
+  let paintSimpleButton = () => {};
+  function applySimpleMode(on) {
     orbitSwitch.input.checked = !on;
     labelSwitch.input.checked = !on;
+    simpleSwitch.input.checked = on;
     onToggleOrbits(!on);
     onToggleLabels(!on);
-  });
+    paintSimpleButton(on);
+  }
+  const simpleSwitch = makeSwitchRow("简洁模式", false, applySimpleMode);
   simpleSwitch.row.title = "一键隐藏名称标签与轨道线";
   simpleSwitch.input.id = "simple-mode";
   const syncSimpleSwitch = () => {
-    simpleSwitch.input.checked = !orbitSwitch.input.checked && !labelSwitch.input.checked;
+    const simple = !orbitSwitch.input.checked && !labelSwitch.input.checked;
+    simpleSwitch.input.checked = simple;
+    paintSimpleButton(simple);
   };
   orbitSwitch.input.addEventListener("change", syncSimpleSwitch);
   labelSwitch.input.addEventListener("change", syncSimpleSwitch);
@@ -156,6 +178,31 @@ export function createHUD({
 
   // —— 右上角操作 ——
   const actions = el("div", "top-actions");
+
+  const navBtn = el("button", "btn-glass btn-toggle", "导航模式");
+  navBtn.id = "btn-nav-mode";
+  navBtn.type = "button";
+  navBtn.title = "显示或关闭左侧天体切换栏";
+  const simpleBtn = el("button", "btn-glass btn-toggle", "简洁模式");
+  simpleBtn.id = "btn-simple-mode";
+  simpleBtn.type = "button";
+  simpleBtn.title = "隐藏或显示名称标签与轨道线";
+
+  function applyNavMode() {
+    nav.classList.toggle("is-open", navOpen);
+    navBtn.classList.toggle("is-on", navOpen);
+    navBtn.setAttribute("aria-pressed", String(navOpen));
+  }
+  navBtn.addEventListener("click", () => {
+    navOpen = !navOpen;
+    applyNavMode();
+  });
+  paintSimpleButton = (on) => {
+    simpleBtn.classList.toggle("is-on", on);
+    simpleBtn.setAttribute("aria-pressed", String(on));
+  };
+  simpleBtn.addEventListener("click", () => applySimpleMode(!simpleSwitch.input.checked));
+
   const resetBtn = el("button", "btn-glass", "复位视角");
   resetBtn.type = "button";
   resetBtn.addEventListener("click", onResetView);
@@ -163,8 +210,10 @@ export function createHUD({
   exitBtn.id = "btn-exit";
   exitBtn.type = "button";
   exitBtn.addEventListener("click", onExitFocus);
-  actions.append(resetBtn, exitBtn);
+  actions.append(navBtn, simpleBtn, resetBtn, exitBtn);
   root.appendChild(actions);
+  applyNavMode();
+  paintSimpleButton(simpleSwitch.input.checked);
 
   // —— 信息卡 ——
   const info = el("aside", "info panel hidden");
@@ -199,7 +248,7 @@ export function createHUD({
         </div>
         <div class="timebar__slider">
           <span class="edge">实时</span>
-          <input id="speed-slider" type="range" min="0" max="1000" step="1" value="750" />
+          <input id="speed-slider" type="range" min="0" max="1000" step="1" value="438" />
           <span class="edge">1500 天/秒</span>
         </div>
       </div>
@@ -307,7 +356,7 @@ export function createHUD({
       infoNote.textContent =
         scaleMode === "visual"
           ? "视觉压缩比例：环带范围为真实 AU 数据，径向位置经过非线性压缩以便同屏浏览。"
-          : "真实距离比例：1 AU = 25 场景单位线性映射，环带位置与真实比例一致（天体半径除外）。";
+          : `真实距离比例：1 AU = ${AU_SCALE} 场景单位线性映射，环带位置与真实比例一致（天体半径除外）。`;
     } else if (kind === "moon") {
       infoNote.textContent =
         "卫星轨道经过对数压缩展示（保留真实轨道半径的排序关系）；数值为真实观测值。";
@@ -317,8 +366,8 @@ export function createHUD({
     } else {
       infoNote.textContent =
         scaleMode === "visual"
-          ? "视觉压缩比例：轨道距离按 34·AU^0.53 非线性映射、天体半径独立放大；上方数值均为真实值。"
-          : "真实距离比例：1 AU = 25 场景单位线性映射；天体半径仍放大约 2.5 倍，否则几乎不可见。";
+          ? `视觉压缩比例：轨道距离按 ${VISUAL_AU_SCALE}·AU^${DIST_EXPONENT} 非线性映射、天体半径独立放大；上方数值均为真实值。`
+          : `真实距离比例：1 AU = ${AU_SCALE} 场景单位线性映射；天体半径仍放大约 2.5 倍，否则几乎不可见。`;
     }
   }
 
@@ -386,7 +435,7 @@ export function createHUD({
     info.classList.remove("hidden");
   }
 
-  setSpeedUI(1);
+  setSpeedUI(1 / 24);
   setPaused(false);
 
   return {

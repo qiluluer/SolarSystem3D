@@ -7,6 +7,7 @@ import { SolarSystem } from "./scene/solarSystem.js";
 import { FocusController } from "./scene/focusController.js";
 import { createHUD } from "./ui/hud.js";
 import { TimeController } from "./core/timeController.js";
+import { AU_SCALE } from "./core/scaling.js";
 import { SUN, PLANETS, MOONS, BELTS } from "./data/bodies.js";
 
 const TEXTURE_MANIFEST = {
@@ -15,6 +16,7 @@ const TEXTURE_MANIFEST = {
   venus: "2k_venus_surface.jpg",
   earth: "2k_earth_daymap.jpg",
   clouds: "2k_earth_clouds.jpg",
+  earthNight: "2k_earth_nightmap.jpg",
   moon: "2k_moon.jpg",
   mars: "2k_mars.jpg",
   jupiter: "2k_jupiter.jpg",
@@ -152,7 +154,7 @@ async function boot() {
     hud.showToast(
       mode === "visual"
         ? "比例模式：视觉压缩（便于同屏浏览）"
-        : "比例模式：真实距离（1 AU = 25 场景单位）"
+        : `比例模式：真实距离（1 AU = ${AU_SCALE} 场景单位）`
     );
   }
 

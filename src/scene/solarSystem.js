@@ -216,7 +216,49 @@ export class SolarSystem {
     if (texture) material.map = texture;
     if (data.tint) material.color.set(data.tint);
     if (!texture && !data.tint) material.color.set(data.color || "#aaaaaa");
+    if (data.id === "earth") this._addNightLights(material);
     return material;
+  }
+
+  /** 地球夜面城市灯光：按世界法线与太阳方向（场景原点）计算夜面遮罩 */
+  _addNightLights(material) {
+    const nightMap = this.texColor("earthNight");
+    if (!nightMap || !material.map) return;
+    material.onBeforeCompile = (shader) => {
+      shader.uniforms.nightMap = { value: nightMap };
+      shader.uniforms.nightStrength = { value: 1.6 };
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          varying vec3 vNightWorldPos;
+          varying vec3 vNightWorldNormal;`
+        )
+        .replace(
+          "#include <begin_vertex>",
+          `#include <begin_vertex>
+          vNightWorldPos = (modelMatrix * vec4(transformed, 1.0)).xyz;
+          vNightWorldNormal = normalize(mat3(modelMatrix) * objectNormal);`
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+          uniform sampler2D nightMap;
+          uniform float nightStrength;
+          varying vec3 vNightWorldPos;
+          varying vec3 vNightWorldNormal;`
+        )
+        .replace(
+          "#include <emissivemap_fragment>",
+          `#include <emissivemap_fragment>
+          float sunFacing = dot(normalize(vNightWorldNormal), normalize(-vNightWorldPos));
+          float nightMask = smoothstep(0.1, -0.25, sunFacing);
+          vec3 cityLights = texture2D(nightMap, vMapUv).rgb;
+          totalEmissiveRadiance += cityLights * nightMask * nightStrength;`
+        );
+    };
+    material.needsUpdate = true;
   }
 
   _registerLabel(entry, parent, position, variant) {

@@ -6,7 +6,7 @@ import { UnrealBloomPass } from "three/addons/postprocessing/UnrealBloomPass.js"
 import { OutputPass } from "three/addons/postprocessing/OutputPass.js";
 import { CSS2DRenderer } from "three/addons/renderers/CSS2DRenderer.js";
 
-export const HOME_CAMERA = new THREE.Vector3(0, 96, 112);
+export const HOME_CAMERA = new THREE.Vector3(0, 180, 211);
 export const HOME_TARGET = new THREE.Vector3(0, 0, 0);
 
 export function createSceneSetup(canvas, labelLayer) {

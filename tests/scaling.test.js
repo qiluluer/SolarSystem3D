@@ -17,7 +17,7 @@ import {
 } from "../src/data/bodies.js";
 
 describe("距离映射", () => {
-  it("1 AU 在真实模式映射到 25 单位、视觉模式映射到 34 单位", () => {
+  it("1 AU 在真实模式映射到 25 单位、视觉模式映射到 44 单位", () => {
     expect(orbitUnits(1, "visual")).toBe(VISUAL_AU_SCALE);
     expect(orbitUnits(1, "true")).toBe(AU_SCALE);
     expect(VISUAL_AU_SCALE).toBeGreaterThan(AU_SCALE);
@@ -43,8 +43,8 @@ describe("距离映射", () => {
     expect(visualRatio).toBeCloseTo(Math.pow(30, DIST_EXPONENT), 9);
   });
 
-  it("视觉模式下海王星轨道仍落在合理视野内（< 320 单位）", () => {
-    expect(orbitUnits(30.07, "visual")).toBeLessThan(320);
+  it("视觉模式下海王星轨道仍落在合理视野内（< 420 单位）", () => {
+    expect(orbitUnits(30.07, "visual")).toBeLessThan(420);
   });
 
   it("非法输入不会产生负半径", () => {

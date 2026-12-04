@@ -2,16 +2,16 @@
  * 显示比例函数（把真实天文尺度映射到可交互的屏幕尺度）
  *
  * 真实距离模式下 1 AU = 25 单位线性缩放；
- * 视觉压缩模式使用 34 · AU^0.53 的非线性映射——
- * 内行星间距更舒展、外行星被更强地压缩，既保留“越远越慢、越远越疏”的直觉，
- * 又让海王星（30 AU）与柯伊伯带（50 AU）留在一次视野附近。
+ * 视觉压缩模式使用 44 · AU^0.64 的非线性映射——
+ * 指数比上一版更接近线性，内行星间距更舒展，
+ * 同时仍让海王星（30 AU）与柯伊伯带（50 AU）留在可浏览的视野范围内。
  */
 
 /** 真实距离模式的比例尺 */
 export const AU_SCALE = 25;
 /** 视觉压缩模式的比例尺与指数 */
-export const VISUAL_AU_SCALE = 34;
-export const DIST_EXPONENT = 0.53;
+export const VISUAL_AU_SCALE = 44;
+export const DIST_EXPONENT = 0.64;
 
 /** 行星本体显示半径缩放：视觉模式夸张，真实模式相对收敛 */
 export const SIZE_FACTOR = { visual: 1, true: 0.4 };

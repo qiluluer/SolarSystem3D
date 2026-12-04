@@ -13,6 +13,7 @@
 | `2k_venus_surface.jpg` | 金星 | 缩放 |
 | `2k_earth_daymap.jpg` | 地球（地表） | 缩放 |
 | `2k_earth_clouds.jpg` | 地球云层 | 缩放 |
+| `2k_earth_nightmap.jpg` | 地球夜景（城市灯光，用于背光面 emissive） | 缩放 |
 | `2k_moon.jpg` | 月球 | 缩放 |
 | `2k_mars.jpg` | 火星 | 缩放 |
 | `2k_jupiter.jpg` | 木星 | 缩放 |

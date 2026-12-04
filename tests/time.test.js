@@ -12,11 +12,11 @@ import {
 } from "../src/core/timeController.js";
 
 describe("时间推进", () => {
-  it("默认速度 1 天/秒，tick 按速度推进 julian day", () => {
+  it("默认速度 1 小时/秒，tick 按速度推进 julian day", () => {
     const tc = new TimeController(2_451_545);
-    expect(tc.speed).toBe(1);
+    expect(tc.speed).toBeCloseTo(1 / 24, 12);
     tc.tick(2.5);
-    expect(tc.jd).toBeCloseTo(2_451_547.5, 9);
+    expect(tc.jd).toBeCloseTo(2_451_545 + 2.5 / 24, 9);
   });
 
   it("暂停时时间不再推进", () => {
@@ -27,7 +27,7 @@ describe("时间推进", () => {
     expect(tc.jd).toBe(before);
     tc.togglePause();
     tc.tick(1);
-    expect(tc.jd).toBeCloseTo(before + 1, 9);
+    expect(tc.jd).toBeCloseTo(before + 1 / 24, 9);
   });
 
   it("速度被限制在 [实时, 1500 天/秒] 区间", () => {
@@ -61,7 +61,7 @@ describe("滑块映射", () => {
   });
 
   it("speed → slider → speed 往返误差小于 1%", () => {
-    for (const speed of [1 / 86400, 0.25, 1, 7, 30.44, 365.25, 1500]) {
+    for (const speed of [1 / 86400, 1 / 24, 0.25, 1, 7, 30.44, 365.25, 1500]) {
       const round = sliderToSpeed(speedToSlider(speed));
       expect(Math.abs(round - speed) / speed).toBeLessThan(0.01);
     }

@@ -46,7 +46,7 @@ export function formatSpeed(daysPerSecond) {
 export class TimeController {
   constructor(initialJD) {
     this.jd = initialJD;
-    this.speed = 1; // 默认 1 天/秒
+    this.speed = 1 / 24; // 默认 1 小时/秒
     this.paused = false;
   }
 
