@@ -3,7 +3,7 @@
  *
  * 每颗粒子只存静态属性（真实 AU 半径、初始相位、竖直偏移、大小、颜色），
  * 公转相位完全由顶点着色器按“每帧天数 × 开普勒角速度”实时计算——
- * CPU 每帧不需要更新任何粒子位置，9300 颗粒子只花一次 GPU draw call。
+ * CPU 每帧不需要更新任何粒子位置，数万颗粒子只花一次 GPU draw call。
  */
 import * as THREE from "three";
 import { AU_SCALE, DIST_EXPONENT, orbitUnits } from "../core/scaling.js";
@@ -13,6 +13,7 @@ const VERTEX_SHADER = /* glsl */ `
   uniform float uMode;      // 0 = 视觉压缩, 1 = 真实距离
   uniform float uPixelRatio;
   uniform float uSizeScale;
+  uniform float uFocusBoost;
 
   attribute float aRadius;  // 真实轨道半径（AU）
   attribute float aAngle;   // 初始相位
@@ -21,6 +22,7 @@ const VERTEX_SHADER = /* glsl */ `
   attribute vec3 aColor;
 
   varying vec3 vColor;
+  varying float vRot;
 
   const float TWO_PI = 6.28318530718;
   const float AU_SCALE = ${AU_SCALE.toFixed(1)};
@@ -40,24 +42,61 @@ const VERTEX_SHADER = /* glsl */ `
     gl_Position = projectionMatrix * mv;
 
     float dist = max(1.0, -mv.z);
-    float size = aSize * uSizeScale * uPixelRatio * 135.0 / dist;
-    gl_PointSize = clamp(size, 1.2 * uPixelRatio, 4.4 * uPixelRatio);
+    float size = aSize * uSizeScale * uFocusBoost * uPixelRatio * 135.0 / dist;
+    gl_PointSize = clamp(size, 1.2 * uPixelRatio, 9.0 * uPixelRatio);
 
     vColor = aColor;
+    vRot = aAngle * 7.0;
   }
 `;
 
 const FRAGMENT_SHADER = /* glsl */ `
+  uniform sampler2D uSprite;
   varying vec3 vColor;
+  varying float vRot;
 
   void main() {
-    vec2 c = gl_PointCoord - vec2(0.5);
-    float d = length(c);
-    if (d > 0.5) discard;
-    float alpha = smoothstep(0.5, 0.12, d) * 0.62;
-    gl_FragColor = vec4(vColor, alpha);
+    vec2 uv = gl_PointCoord - vec2(0.5);
+    float c = cos(vRot);
+    float s = sin(vRot);
+    uv = mat2(c, -s, s, c) * uv + vec2(0.5);
+    float mask = texture2D(uSprite, uv).a;
+    if (mask < 0.04) discard;
+    gl_FragColor = vec4(vColor, mask * 0.78);
   }
 `;
+
+let rockSprite = null;
+function getRockSprite() {
+  if (rockSprite) return rockSprite;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  // 多个重叠的不规则亮块，形成小岩石剪影
+  for (let i = 0; i < 9; i++) {
+    const cx = size / 2 + (Math.random() - 0.5) * 20;
+    const cy = size / 2 + (Math.random() - 0.5) * 20;
+    const base = 5 + Math.random() * 9;
+    ctx.beginPath();
+    const n = 8;
+    for (let k = 0; k <= n; k++) {
+      const a = (k / n) * Math.PI * 2;
+      const r = base * (0.72 + Math.random() * 0.5);
+      const x = cx + Math.cos(a) * r;
+      const y = cy + Math.sin(a) * r;
+      if (k === 0) ctx.moveTo(x, y);
+      else ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.random() * 0.5})`;
+    ctx.fill();
+  }
+  rockSprite = new THREE.CanvasTexture(canvas);
+  rockSprite.colorSpace = THREE.SRGBColorSpace;
+  rockSprite.needsUpdate = true;
+  return rockSprite;
+}
 
 function gaussian() {
   let u = 0;
@@ -111,6 +150,8 @@ export function createBelt(data, { mode = "visual" } = {}) {
       uMode: { value: mode === "true" ? 1 : 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
       uSizeScale: { value: 1 },
+      uFocusBoost: { value: 1 },
+      uSprite: { value: getRockSprite() },
     },
     vertexShader: VERTEX_SHADER,
     fragmentShader: FRAGMENT_SHADER,
@@ -139,6 +180,19 @@ export function createBelt(data, { mode = "visual" } = {}) {
   const labelAnchor = new THREE.Object3D();
   group.add(labelAnchor);
 
+  // 聚焦点落在环带内部的一点上，镜头贴近后能看到成片的小行星
+  const focusAnchor = new THREE.Object3D();
+  group.add(focusAnchor);
+
+  const FOCUS_ANGLE = Math.PI * 0.72;
+  // 镜头放在环带内侧边缘之外一点、沿切线方向看向锚点：近半视野被成片粒子填满
+  const focusTilt = data.id === "asteroid-belt" ? 0.15 : 0.12;
+  const focusDir = new THREE.Vector3(
+    -Math.sin(FOCUS_ANGLE) * 0.95 - Math.cos(FOCUS_ANGLE) * 0.15,
+    focusTilt,
+    -Math.cos(FOCUS_ANGLE) * 0.95 + Math.sin(FOCUS_ANGLE) * 0.15
+  ).normalize();
+
   let outerUnits = 0;
   let midUnits = 0;
 
@@ -158,6 +212,11 @@ export function createBelt(data, { mode = "visual" } = {}) {
       outer * 0.1,
       -Math.sin(angle) * midUnits
     );
+    focusAnchor.position.set(
+      Math.cos(FOCUS_ANGLE) * midUnits,
+      0,
+      -Math.sin(FOCUS_ANGLE) * midUnits
+    );
 
     material.uniforms.uMode.value = nextMode === "true" ? 1 : 0;
     material.uniforms.uSizeScale.value = nextMode === "true" ? 1.7 : 1;
@@ -169,8 +228,13 @@ export function createBelt(data, { mode = "visual" } = {}) {
     group,
     hitMesh,
     labelAnchor,
+    focusAnchor,
+    focusDir,
     data,
     setMode,
+    setFocusBoost(active) {
+      material.uniforms.uFocusBoost.value = active ? 1.8 : 1;
+    },
     update(deltaDays) {
       material.uniforms.uTimeDays.value += deltaDays;
     },

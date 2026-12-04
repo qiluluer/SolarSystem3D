@@ -125,6 +125,7 @@ describe("数据表完整性与真实比例关系", () => {
   it("环带粒子数在 GPU 友好的范围内", () => {
     expect(BELTS.asteroid.count).toBeGreaterThan(1000);
     expect(BELTS.kuiper.count).toBeGreaterThan(1000);
-    expect(BELTS.asteroid.count + BELTS.kuiper.count).toBeLessThan(20000);
+    // 数万级粒子仍可单次 draw call 完成；上限用于防止误配成百万级
+    expect(BELTS.asteroid.count + BELTS.kuiper.count).toBeLessThan(60000);
   });
 });

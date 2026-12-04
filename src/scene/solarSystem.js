@@ -376,21 +376,13 @@ export class SolarSystem {
       const belt = createBelt(data, { mode: this.mode });
       this.root.add(belt.group);
 
-      const anchor = new THREE.Object3D();
-      this.root.add(anchor);
-
-      let focusDir;
-      if (key === "asteroid") focusDir = new THREE.Vector3(0, 0.85, 0.62).normalize();
-      else focusDir = new THREE.Vector3(0, 0.6, 0.8).normalize();
-
       const entry = {
         id: data.id,
         kind: "belt",
         name: data.name,
         data,
-        anchor,
+        anchor: belt.focusAnchor,
         belt,
-        focusDir,
       };
       this._registerLabel(entry, belt.labelAnchor, new THREE.Vector3(0, 0, 0), "belt");
       this.bodies.set(data.id, entry);
@@ -487,6 +479,9 @@ export class SolarSystem {
     for (const entry of this.planetEntries) {
       if (entry.orbitMat) entry.orbitMat.opacity = entry.id === id ? 0.7 : 0.22;
     }
+    for (const entry of this.beltEntries) {
+      entry.belt.setFocusBoost(entry.id === id);
+    }
   }
 
   getFocusEntity(id) {
@@ -498,8 +493,8 @@ export class SolarSystem {
       return {
         id,
         anchor: entry.anchor,
-        distance: entry.belt.outerUnits * (entry.id === "asteroid-belt" ? 1.7 : 1.55),
-        dir: entry.focusDir,
+        distance: entry.belt.outerUnits * (entry.id === "asteroid-belt" ? 0.4 : 0.13),
+        dir: entry.belt.focusDir,
       };
     }
     if (id === "sun") {
