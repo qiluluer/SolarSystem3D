@@ -411,5 +411,3 @@ npm test
 引用与复用的外部资源：Solar System Scope 贴图（CC BY 4.0）、NASA/JPL/USGS 等公开图像（公有领域等）、
   Three.js/Vite/Vitest（MIT）；未复用其他项目代码。详见 public/textures/CREDITS.md。
 ```
-
-> 说明：上表与声明按开发过程的实际情况填写，提交前请补充姓名、院系等信息，并按需调整“本人完成”部分以准确反映你的参与。
