@@ -62,6 +62,86 @@ function glowTexture() {
   return new THREE.CanvasTexture(canvas);
 }
 
+function cometGlowTexture() {
+  const size = 128;
+  const canvas = document.createElement("canvas");
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext("2d");
+  const grad = ctx.createRadialGradient(size / 2, size / 2, 0, size / 2, size / 2, size / 2);
+  grad.addColorStop(0, "rgba(240,252,255,1)");
+  grad.addColorStop(0.25, "rgba(190,230,255,0.5)");
+  grad.addColorStop(0.6, "rgba(140,200,255,0.12)");
+  grad.addColorStop(1, "rgba(120,180,255,0)");
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, size, size);
+  return new THREE.CanvasTexture(canvas);
+}
+
+// 彗核没有公开的全球影像图，用程序化深色岩屑纹理代替
+function nucleusTexture() {
+  const w = 512;
+  const h = 256;
+  const canvas = document.createElement("canvas");
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#5d574f";
+  ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 420; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * h;
+    const r = 2 + Math.random() * 16;
+    const v = 58 + Math.random() * 42;
+    ctx.fillStyle = `rgba(${v},${v - 3},${v - 7},${0.25 + Math.random() * 0.35})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  for (let i = 0; i < 70; i++) {
+    const x = Math.random() * w;
+    const y = Math.random() * h;
+    const r = 2 + Math.random() * 7;
+    ctx.strokeStyle = "rgba(28,26,24,0.7)";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
+const TAIL_AXIS = new THREE.Vector3(0, -1, 0);
+
+/** 彗尾：顶点色渐隐的开口圆锥，加色混合，近彗核亮、末端透明消失 */
+function makeCometTail() {
+  const geometry = new THREE.ConeGeometry(0.34, 1, 24, 1, true);
+  geometry.translate(0, -0.5, 0);
+  const pos = geometry.attributes.position;
+  const colors = new Float32Array(pos.count * 3);
+  for (let i = 0; i < pos.count; i++) {
+    const t = Math.min(1, Math.max(0, -pos.getY(i)));
+    const f = Math.pow(1 - t, 1.7);
+    colors[i * 3] = 0.55 * f;
+    colors[i * 3 + 1] = 0.72 * f;
+    colors[i * 3 + 2] = 1.0 * f;
+  }
+  geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+  const material = new THREE.MeshBasicMaterial({
+    vertexColors: true,
+    transparent: true,
+    opacity: 0.7,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const tail = new THREE.Mesh(geometry, material);
+  tail.frustumCulled = false;
+  return tail;
+}
+
 export class SolarSystem {
   constructor({ textures, onBodyClick = null }) {
     this.textures = textures;
@@ -98,7 +178,8 @@ export class SolarSystem {
       metalness: 0,
     });
     if (texture) material.map = texture;
-    else material.color.set(data.color || "#aaaaaa");
+    if (data.tint) material.color.set(data.tint);
+    if (!texture && !data.tint) material.color.set(data.color || "#aaaaaa");
     return material;
   }
 
@@ -184,11 +265,34 @@ export class SolarSystem {
     const visualGroup = new THREE.Group();
     tiltGroup.add(visualGroup);
 
+    const isComet = data.type === "comet";
+    const meshTexture = isComet ? nucleusTexture() : this.texColor(data.texture);
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(data.displayRadius, 48, 36),
-      this._makeStandardMaterial(data, this.texColor(data.texture))
+      this._makeStandardMaterial(data, meshTexture)
     );
+    if (isComet) mesh.scale.set(1.35, 0.82, 1.0);
     visualGroup.add(mesh);
+
+    let coma = null;
+    let tail = null;
+    if (isComet) {
+      coma = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: cometGlowTexture(),
+          color: 0xd8efff,
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          opacity: 0.65,
+        })
+      );
+      coma.scale.setScalar(data.displayRadius * 3.6);
+      visualGroup.add(coma);
+
+      tail = makeCometTail();
+      visualGroup.add(tail);
+    }
 
     if (data.hasClouds) {
       const clouds = new THREE.Mesh(
@@ -242,7 +346,7 @@ export class SolarSystem {
 
     const entry = {
       id: data.id,
-      kind: data.type === "dwarf" ? "dwarf" : "planet",
+      kind: data.type,
       name: data.name,
       data,
       anchor: pivot,
@@ -250,6 +354,8 @@ export class SolarSystem {
       visual: visualGroup,
       moonHost,
       orbitMat: null,
+      coma,
+      tail,
     };
 
     this._registerLabel(entry, pivot, new THREE.Vector3(0, data.displayRadius + 0.42, 0));
@@ -406,6 +512,17 @@ export class SolarSystem {
       if (entry.id === "earth" && this.cloudMesh) {
         this.cloudMesh.rotation.y = entry.mesh.rotation.y * 1.08 + 1.7;
       }
+      if (entry.tail) {
+        const rAU = Math.max(radius, 0.4);
+        const dir = this._tmpVec.copy(entry.anchor.position).normalize();
+        entry.tail.quaternion.setFromUnitVectors(TAIL_AXIS, dir);
+        const len = Math.min(5.5, Math.max(1.2, 4.6 / rAU));
+        entry.tail.scale.set(len * 0.26, len, len * 0.26);
+        entry.tail.material.opacity = Math.min(0.5, Math.max(0.12, 0.7 / Math.max(rAU, 0.6)));
+        if (entry.coma) {
+          entry.coma.material.opacity = Math.min(0.65, Math.max(0.25, 0.75 / Math.sqrt(rAU)));
+        }
+      }
     }
 
     for (const entry of this.moonEntries) {
@@ -504,8 +621,9 @@ export class SolarSystem {
     const r = entry.data.displayRadius * factor;
     let distance;
     if (entry.kind === "planet") distance = Math.max(r * 7.0, 4.0);
-    else if (entry.kind === "dwarf") distance = Math.max(r * 7.0, 2.2);
-    else distance = Math.max(r * 8.0, 0.9);
+    else if (entry.kind === "moon") distance = Math.max(r * 8.0, 0.9);
+    else if (entry.kind === "comet") distance = Math.max(r * 9.0, 3.4);
+    else distance = Math.max(r * 7.0, 2.2);
 
     // 相机移到“向阳侧”，保证聚焦时看到被照亮的一面，太阳位于镜头身后
     const worldPos = entry.anchor.getWorldPosition(new THREE.Vector3());

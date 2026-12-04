@@ -5,7 +5,7 @@ const planets = PLANETS.filter((p) => p.type === "planet");
 const dwarfs = PLANETS.filter((p) => p.type === "dwarf");
 
 describe("天体清单", () => {
-  it("包含太阳、八大行星与两颗矮行星", () => {
+  it("包含太阳、八大行星与五颗矮行星", () => {
     expect(SUN.id).toBe("sun");
     expect(planets).toHaveLength(8);
     expect(planets.map((p) => p.id)).toEqual([
@@ -18,22 +18,42 @@ describe("天体清单", () => {
       "uranus",
       "neptune",
     ]);
-    expect(dwarfs.map((p) => p.id).sort()).toEqual(["ceres", "pluto"]);
+    expect(dwarfs.map((p) => p.id).sort()).toEqual([
+      "ceres",
+      "eris",
+      "haumea",
+      "makemake",
+      "pluto",
+    ]);
   });
 
-  it("包含题目要求的十颗卫星", () => {
+  it("包含灶神星（小行星）与哈雷彗星（彗星）", () => {
+    const vesta = PLANETS.find((p) => p.id === "vesta");
+    const halley = PLANETS.find((p) => p.id === "halley");
+    expect(vesta.type).toBe("asteroid");
+    expect(halley.type).toBe("comet");
+    expect(halley.elements.e).toBeGreaterThan(0.9);
+    expect(halley.elements.a * (1 - halley.elements.e)).toBeLessThan(1);
+    expect(halley.elements.i).toBeGreaterThan(90);
+  });
+
+  it("包含题目与新增要求的十四颗卫星", () => {
     const ids = MOONS.map((m) => m.id).sort();
     expect(ids).toEqual(
       [
         "callisto",
+        "charon",
         "deimos",
         "enceladus",
         "europa",
         "ganymede",
         "io",
         "moon",
+        "oberon",
         "phobos",
+        "proteus",
         "titan",
+        "titania",
         "triton",
       ].sort()
     );
@@ -50,7 +70,9 @@ describe("天体清单", () => {
     expect(parentCount.get("mars")).toBe(2);
     expect(parentCount.get("jupiter")).toBe(4);
     expect(parentCount.get("saturn")).toBe(2);
-    expect(parentCount.get("neptune")).toBe(1);
+    expect(parentCount.get("uranus")).toBe(2);
+    expect(parentCount.get("neptune")).toBe(2);
+    expect(parentCount.get("pluto")).toBe(1);
   });
 
   it("所有天体 id 唯一", () => {

@@ -34,6 +34,13 @@ const TEXTURE_MANIFEST = {
   deimos: "deimos.jpg",
   ceres: "ceres.jpg",
   pluto: "pluto.jpg",
+  eris: "eris.jpg",
+  haumea: "haumea.jpg",
+  makemake: "makemake.jpg",
+  vesta: "vesta.jpg",
+  charon: "charon.jpg",
+  titania: "titania.jpg",
+  oberon: "oberon.jpg",
 };
 
 const canvas = document.getElementById("scene");
@@ -70,6 +77,8 @@ function buildNavGroups() {
     { title: "恒星", items: [toItem(SUN)] },
     { title: "行星", items: PLANETS.filter((p) => p.type === "planet").map(toItem) },
     { title: "矮行星", items: PLANETS.filter((p) => p.type === "dwarf").map(toItem) },
+    { title: "小行星", items: PLANETS.filter((p) => p.type === "asteroid").map(toItem) },
+    { title: "彗星", items: PLANETS.filter((p) => p.type === "comet").map(toItem) },
     { title: "卫星", items: MOONS.map(toItem) },
     { title: "环带", items: [BELTS.asteroid, BELTS.kuiper].map(toItem) },
   ];

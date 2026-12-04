@@ -104,6 +104,20 @@ describe("行星轨道状态", () => {
     }
   });
 
+  it("哈雷彗星在 1986 年近日点附近接近 0.6 AU，且始终位于 q—Q 之间", () => {
+    const halley = PLANETS.find((p) => p.id === "halley");
+    const { a, e } = halley.elements;
+    const jd1986 = dateToJD(new Date(Date.UTC(1986, 1, 9)));
+    const atPerihelion = planetaryState(halley.elements, jd1986);
+    expect(atPerihelion.radius).toBeLessThan(a * (1 - e) + 0.6);
+    for (const year of [1910, 1986, 2026, 2061, 2100]) {
+      const jd = dateToJD(new Date(Date.UTC(year, 6, 1)));
+      const { radius } = planetaryState(halley.elements, jd);
+      expect(radius).toBeGreaterThanOrEqual(a * (1 - e) - 1e-6);
+      expect(radius).toBeLessThanOrEqual(a * (1 + e) + 1e-6);
+    }
+  });
+
   it("输出满足开普勒轨道能量约束（r 在近日点与远日点之间）", () => {
     const jd = dateToJD(new Date("2026-12-04T00:00:00Z"));
     for (const body of PLANETS) {

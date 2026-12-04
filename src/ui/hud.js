@@ -14,6 +14,8 @@ const TYPE_LABEL = {
   star: "恒星",
   planet: "行星",
   dwarf: "矮行星",
+  asteroid: "小行星",
+  comet: "彗星",
   moon: "卫星",
   belt: "环带",
 };
@@ -119,10 +121,27 @@ export function createHUD({
     labelEl.append(input, document.createElement("span"));
     input.addEventListener("change", () => onChange(input.checked));
     row.appendChild(labelEl);
-    return row;
+    return { row, input };
   };
-  navFoot.appendChild(makeSwitchRow("轨道线", true, onToggleOrbits));
-  navFoot.appendChild(makeSwitchRow("名称标签", true, onToggleLabels));
+  const orbitSwitch = makeSwitchRow("轨道线", true, onToggleOrbits);
+  const labelSwitch = makeSwitchRow("名称标签", true, onToggleLabels);
+  // 简洁模式 = 同时隐藏名称标签与轨道线，二者任一恢复即自动退出
+  const simpleSwitch = makeSwitchRow("简洁模式", false, (on) => {
+    orbitSwitch.input.checked = !on;
+    labelSwitch.input.checked = !on;
+    onToggleOrbits(!on);
+    onToggleLabels(!on);
+  });
+  simpleSwitch.row.title = "一键隐藏名称标签与轨道线";
+  simpleSwitch.input.id = "simple-mode";
+  const syncSimpleSwitch = () => {
+    simpleSwitch.input.checked = !orbitSwitch.input.checked && !labelSwitch.input.checked;
+  };
+  orbitSwitch.input.addEventListener("change", syncSimpleSwitch);
+  labelSwitch.input.addEventListener("change", syncSimpleSwitch);
+  navFoot.appendChild(simpleSwitch.row);
+  navFoot.appendChild(orbitSwitch.row);
+  navFoot.appendChild(labelSwitch.row);
   const credit = el(
     "div",
     "credit",
@@ -292,6 +311,9 @@ export function createHUD({
     } else if (kind === "moon") {
       infoNote.textContent =
         "卫星轨道经过对数压缩展示（保留真实轨道半径的排序关系）；数值为真实观测值。";
+    } else if (kind === "comet") {
+      infoNote.textContent =
+        "彗核与彗尾为示意：彗核尺寸经过放大，彗尾方向始终背向太阳，长度与亮度随日心距变化。";
     } else {
       infoNote.textContent =
         scaleMode === "visual"

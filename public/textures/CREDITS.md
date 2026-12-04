@@ -21,6 +21,9 @@
 | `2k_uranus.jpg` | 天王星 | 缩放 |
 | `2k_neptune.jpg` | 海王星 | 缩放 |
 | `2k_stars_milky_way.jpg` | 星空背景 | 缩放 |
+| `eris.jpg` | 阋神星（虚构贴图） | 缩放 |
+| `haumea.jpg` | 妊神星（虚构贴图） | 缩放 |
+| `makemake.jpg` | 鸟神星（虚构贴图） | 缩放 |
 
 ## 公开领域 / 知识共享（NASA、USGS 及 Wikimedia Commons）
 
@@ -37,10 +40,17 @@
 | `triton.jpg` | 海卫一 | [PIA18668 Map of Triton](https://commons.wikimedia.org/wiki/File:PIA18668_Map_of_Triton.jpg)，NASA/JPL/LPI | 公有领域 | 缩放 |
 | `pluto.jpg` | 冥王星 | [Pluto color mapmosaic](https://commons.wikimedia.org/wiki/File:Pluto_color_mapmosaic.jpg)，NASA/JHUAPL/SwRI | 公有领域 | 裁剪暗区、缩放 |
 | `ceres.jpg` | 谷神星 | [PIA20354 Ceres Mercator map](https://commons.wikimedia.org/wiki/File:PIA20354-Ceres-DwarfPlanet-MercatorMap-HAMO-20160322.jpg)，NASA/JPL-Caltech/UCLA/MPS/DLR/IDA | 公有领域 | 裁剪、缩放 |
+| `charon.jpg` | 冥卫一 | [Charon cylindrical map PS717](https://commons.wikimedia.org/wiki/File:Cpmap_cyl_PS717_HR_180.jpg)，NASA/JHUAPL/SwRI | 公有领域 | 缩放至 3840×1920 |
+| `vesta.jpg` | 灶神星 | [Vesta map for GeoHack](https://commons.wikimedia.org/wiki/File:Vesta_map_for_GeoHack.png)，NASA/JPL-Caltech/UCLA/MPS/DLR/IDA（Dawn） | 公有领域 | 缩放；暖色调由材质 `tint` 实现 |
+| `titania.jpg` | 天卫三 | [Titania map JPL USGS](https://commons.wikimedia.org/wiki/File:Titania_map_JPL_USGS.jpg)，NASA/JPL/USGS | 公有领域 | 未测绘（黑色）区域以邻近地形纹理延展补齐 |
+| `oberon.jpg` | 天卫四 | [Oberon map JPL USGS](https://commons.wikimedia.org/wiki/File:Oberon_map_JPL_USGS.jpg)，NASA/JPL/USGS | 公有领域 | 未测绘（黑色）区域以邻近地形纹理延展补齐 |
 
 ## 说明
 
 - CC BY-SA 3.0 的贴图（`phobos.jpg`、`deimos.jpg`）及其修改版本仍按 CC BY-SA 3.0 提供；再分发时请保留作者署名与许可链接。
 - `ganymede.jpg` 要求署名：NASA（原始影像）/ Björn Jónsson（制图）。
 - NASA/JPL/USGS 图像通常为公有领域，但使用时应注明来源；本表已给出原始文件链接。
+- 哈雷彗星的彗核不使用外部贴图，由代码生成程序化纹理（表面斑块与坑缘为示意）。
+- 海卫八没有可用的等距圆柱投影贴图，使用纯色材质近似。
+- 天卫三、天卫四的旅行者 2 号影像只覆盖部分经度，未测绘区域由纹理延展补齐，细节为示意。
 - 若需替换为自己的贴图，请同步更新本文件。
