@@ -4,12 +4,12 @@
  * 层级结构（保证“自转轴固定、公转位置每帧更新、卫星随母星平移”）：
  *   root
  *   └─ pivot（每帧设置公转位置，永不旋转）
- *      ├─ tiltGroup（自转轴倾角，rotation.z = 转轴倾角）
+ *      ├─ tiltGroup（自转轴倾角：局部 +Y 指向真实北极方向）
  *      │  └─ visualGroup（整体缩放，用于切换视觉/真实比例）
  *      │     ├─ spinMesh（rotation.y = 真实自转角）
  *      │     ├─ clouds / rings
  *      ├─ proxy（不可见拾取球）
- *      ├─ moonHost → holder（轨道面倾角）→ orbiter（卫星公转角）→ moonMesh
+ *      ├─ moonHost →（母星赤道面）→ holder（轨道面倾角）→ orbiter（卫星公转角）→ moonMesh
  *      └─ labelAnchor
  */
 import * as THREE from "three";
@@ -19,6 +19,8 @@ import {
   J2000,
   planetaryState,
   sampleOrbit,
+  poleVector,
+  satelliteAngle,
   spinAngle,
   deg2rad,
 } from "../core/astronomy.js";
@@ -551,8 +553,13 @@ export class SolarSystem {
     const pivot = new THREE.Group();
     pivot.name = data.id;
 
+    // 轴倾角：把局部 +Y（自转轴）转到真实北极方向（黄道 (x,y,z) → three (x,z,−y)）
     const tiltGroup = new THREE.Group();
-    tiltGroup.rotation.z = deg2rad(data.obliquityDeg);
+    const pole = poleVector(data.obliquityDeg, data.poleLonDeg);
+    tiltGroup.quaternion.setFromUnitVectors(
+      new THREE.Vector3(0, 1, 0),
+      new THREE.Vector3(pole.x, pole.z, -pole.y).normalize()
+    );
     pivot.add(tiltGroup);
 
     const visualGroup = new THREE.Group();
@@ -631,6 +638,7 @@ export class SolarSystem {
       mesh,
       visual: visualGroup,
       moonHost,
+      tilt: tiltGroup,
       orbitMat: null,
       comet,
     };
@@ -689,7 +697,15 @@ export class SolarSystem {
       if (data.inclinationDeg) {
         holder.rotation.x = deg2rad(data.inclinationDeg);
       }
-      parent.moonHost.add(holder);
+      if (data.orbitPlane === "ecliptic") {
+        parent.moonHost.add(holder);
+      } else {
+        // 规则卫星在母星赤道面内公转：轨道面随母星自转轴一起倾斜（天王星卫星因此近乎“竖着”转）
+        const equator = new THREE.Group();
+        equator.quaternion.copy(parent.tilt.quaternion);
+        parent.moonHost.add(equator);
+        equator.add(holder);
+      }
 
       const orbiter = new THREE.Group();
       holder.add(orbiter);
@@ -832,10 +848,12 @@ export class SolarSystem {
     }
 
     for (const entry of this.moonEntries) {
-      const direction = entry.data.retrograde ? -1 : 1;
-      const theta =
-        direction * (2 * Math.PI * (jd - J2000)) / entry.data.periodDays;
-      entry.orbiter.rotation.y = theta;
+      entry.orbiter.rotation.y = satelliteAngle(
+        jd,
+        entry.data.periodDays,
+        entry.data.epochLonDeg,
+        entry.data.retrograde
+      );
     }
 
     for (const belt of this.beltEntries) {

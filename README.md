@@ -1,7 +1,7 @@
 # SolarSystem3D · 交互式 3D 太阳系
 
 [![CI](https://github.com/qiluluer/SolarSystem3D/actions/workflows/ci.yml/badge.svg)](https://github.com/qiluluer/SolarSystem3D/actions/workflows/ci.yml)
-[![Tests](https://img.shields.io/badge/tests-55%20passed-brightgreen)](tests/)
+[![Tests](https://img.shields.io/badge/tests-66%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **在线演示（GitHub Pages）：<https://qiluluer.github.io/SolarSystem3D/>**
@@ -71,7 +71,7 @@
 - [x] **退出聚焦**：`Esc` 或右上角「退出聚焦」返回进入前机位 —— 见 [`src/ui/hud.js`](src/ui/hud.js)
 - [x] **时间流速控制**：默认 1 小时/秒，对数滑块 + 6 档预设（实时 → 1500 天/秒）+ 空格暂停 + 「回到今天」 —— 见 [`src/core/timeController.js`](src/core/timeController.js)、[`tests/time.test.js`](tests/time.test.js)
 - [x] **README 含来源与 AI 声明**：外部资源许可逐项列出，AI 使用范围如实声明 —— 见[文末声明](#来源许可与-ai-使用声明)
-- [x] **单元测试**：55 个 Vitest 测试全部通过；GitHub Actions 在每次推送时自动执行安装、测试与构建 —— 见 [`tests/`](tests/)、[`.github/workflows/ci.yml`](.github/workflows/ci.yml)
+- [x] **单元测试**：66 个 Vitest 测试全部通过；GitHub Actions 在每次推送时自动执行安装、测试与构建 —— 见 [`tests/`](tests/)、[`.github/workflows/ci.yml`](.github/workflows/ci.yml)
 - [x] **界面截图**：17 张交互过程截图存档，见[截图清单](#截图清单)
 - [x] **版本管理**：完整提交历史与最终标签 `v1.0.0` —— 见[仓库标签页](https://github.com/qiluluer/SolarSystem3D/tags)
 
@@ -142,7 +142,7 @@ npm run dev      # 开发服务器，默认 http://127.0.0.1:5173/
 **测试与构建**
 
 ```bash
-npm test         # Vitest，55 个单元测试
+npm test         # Vitest，66 个单元测试
 npm run build    # 产物输出到 dist/
 npm run preview  # 预览生产构建，默认 http://127.0.0.1:4173/
 ```
@@ -184,7 +184,7 @@ npm run preview  # 预览生产构建，默认 http://127.0.0.1:4173/
 3. 牛顿迭代解**开普勒方程** `M = E − e·sinE`，初值 `E₀ = M + e·sinM`，容差 `1e-10`、上限 12 次；
 4. 由偏近点角求轨道平面坐标与真近点角：
    `x = a(cosE − e)`，`y = a√(1−e²)·sinE`，`r = √(x²+y²)`；
-5. 用 ω、i、Ω 三个欧拉旋转把轨道平面坐标变换到黄道坐标，渲染层再映射为 Three.js 的 `(x, z, −y)`。
+5. 用 ω、i、Ω 三个欧拉旋转把轨道平面坐标变换到黄道坐标（JPL 表给的是近日点黄经 ϖ，旋转用的近日点幅角是 ω = ϖ − Ω），渲染层再映射为 Three.js 的 `(x, z, −y)`。
 
 **为什么用直接求值而不是逐帧增量积分？** 位置始终由当前儒略日一次性算出，时间加速、倒放、跳转日期都不会积累误差；若用 `position += velocity·dt` 的增量法，在 1500 天/秒的高倍速下会迅速漂移。
 
@@ -272,7 +272,7 @@ speed = MIN · (MAX / MIN)^(slider / 1000)
 - **ui/**：HUD（导航、信息面板、时间栏、提示）；
 - **main.js**：装配、资源加载、拾取、动画循环。
 
-核心逻辑与界面分离，使 55 个单元测试可以在 Node 环境中直接运行，无需浏览器或 WebGL。
+核心逻辑与界面分离，使 66 个单元测试可以在 Node 环境中直接运行，无需浏览器或 WebGL。
 
 ## 工程结构
 
@@ -289,7 +289,7 @@ SolarSystem3D/
 ├── public/
 │   ├── textures/        # 33 张贴图 + CREDITS.md
 │   └── favicon.svg
-├── tests/               # 4 个 Vitest 测试文件，55 个测试
+├── tests/               # 4 个 Vitest 测试文件，66 个测试
 ├── docs/screenshots/    # 17 张演示截图
 ├── index.html
 ├── package.json
@@ -315,18 +315,18 @@ npm test
 ```text
  ✓ tests/scaling.test.js   (15 tests) 11ms
  ✓ tests/data.test.js      (14 tests)  9ms
- ✓ tests/astronomy.test.js (15 tests) 26ms
+ ✓ tests/astronomy.test.js (26 tests) 26ms
  ✓ tests/time.test.js      (11 tests)  6ms
 
  Test Files  4 passed (4)
-      Tests  55 passed (55)
+      Tests  66 passed (66)
 ```
 
 **覆盖内容**
 
 | 测试文件 | 覆盖点 |
 | :--- | :--- |
-| `tests/astronomy.test.js` | J2000 定义、JD ↔ 日期往返、闰日；开普勒方程圆轨道/高偏心率（e=0.968）收敛与 1e-9 残差；地球 J2000 日心距 ≈0.983 AU、水星 ≈0.466 AU；哈雷彗星 1986 年近日点附近 ≈0.6 AU 且始终位于近/远日点之间；1900–2100 年位置有限；轨道能量约束（近日点 ≤ r ≤ 远日点）；轨道采样；自转 24h 一周 |
+| `tests/astronomy.test.js` | J2000 定义、JD ↔ 日期往返、闰日；开普勒方程圆轨道/高偏心率（e=0.968）收敛与 1e-9 残差；地球 J2000 日心距 ≈0.983 AU、水星 ≈0.466 AU；哈雷彗星 1986 年近日点附近 ≈0.6 AU 且始终位于近/远日点之间；1900–2100 年位置有限；轨道能量约束（近日点 ≤ r ≤ 远日点）；轨道采样；自转 24h 一周；**方向**：火星/木星/土星/天王星/海王星冲日时与地球日心黄经相差 < 2°、过近日点时黄经等于 ϖ、地球北极夏至偏向太阳、土星 2025 年环面穿越、月相与 2025 年新月/满月日期一致 |
 | `tests/scaling.test.js` | 两种距离模式的单调性、大小关系；卫星轨道对数压缩后仍大于母星半径，月球轨道与金星轨道之间留有明显空隙；小行星带位于火星与木星之间、柯伊伯带位于海王星近日点之外；粒子数量在 GPU 友好范围 |
 | `tests/time.test.js` | 默认 1 小时/秒、tick 推进、暂停冻结；速度上下限裁剪；滑块端点与单调性、往返误差 < 1%；速度标签（实时→年/秒）；日期格式与 2024-02-29 闰日 |
 | `tests/data.test.js` | 8 行星 + 5 矮行星 + 灶神星/哈雷彗星 + 14 卫星清单；各母星卫星数量（土星 2、天王星 2、海王星 2、冥王星 1）；哈雷 e > 0.9、i > 90°；木星自转最快；金星/天王星/冥王星倾角 > 90°；海卫一逆行；颜色值合法；火卫一/二、灶神星、妊神星、海卫八与哈雷具备不规则形变参数，哈雷彗核展示半径 ≤ 0.1，全部卫星均有贴图 |

@@ -9,6 +9,8 @@ import {
   stateFromMeanAnomaly,
   sampleOrbit,
   spinAngle,
+  poleVector,
+  satelliteAngle,
 } from "../src/core/astronomy.js";
 import { PLANETS, MOONS } from "../src/data/bodies.js";
 
@@ -160,5 +162,95 @@ describe("卫星轨道与自转", () => {
     const moon = MOONS.find((m) => m.id === "moon");
     expect(moon.periodDays).toBeLessThan(30);
     expect(moon.parent).toBe("earth");
+  });
+});
+
+describe("轨道方向（不只是距离）", () => {
+  const byId = (id) => PLANETS.find((p) => p.id === id);
+  const lonDeg = (p) => ((Math.atan2(p.y, p.x) / DEG) % 360 + 360) % 360;
+  const angDiff = (a, b) => {
+    const d = Math.abs(a - b) % 360;
+    return d > 180 ? 360 - d : d;
+  };
+
+  // 冲日：外行星与地球位于太阳同一侧、日心黄经相同
+  it.each([
+    ["mars", "2025-01-16"],
+    ["jupiter", "2026-01-10"],
+    ["saturn", "2025-09-21"],
+    ["uranus", "2025-11-21"],
+    ["neptune", "2025-09-23"],
+  ])("%s 在 %s 冲日时与地球日心黄经相差 < 2°", (id, day) => {
+    const jd = dateToJD(new Date(`${day}T00:00:00Z`));
+    const earth = planetaryState(byId("earth").elements, jd).position;
+    const planet = planetaryState(byId(id).elements, jd).position;
+    expect(angDiff(lonDeg(earth), lonDeg(planet))).toBeLessThan(2);
+  });
+
+  it("过近日点（M = 0）时日心黄经等于近日点黄经 ϖ（低倾角天体）", () => {
+    for (const body of PLANETS.filter((p) => p.elements.i < 11)) {
+      const el = body.elements;
+      const rate = el.rates.L - el.rates.peri;
+      const jd = J2000 + ((el.peri - el.L) / rate) * 36_525;
+      const { position, radius } = planetaryState(el, jd);
+      expect(radius).toBeCloseTo(el.a * (1 - el.e), 2);
+      expect(angDiff(lonDeg(position), el.peri)).toBeLessThan(1.5);
+    }
+  });
+
+  it("轨道线采样点 0（E = 0）位于近日点黄经方向", () => {
+    for (const body of PLANETS.filter((p) => p.elements.i < 11)) {
+      const [p0] = sampleOrbit(body.elements, J2000, 8);
+      expect(angDiff(lonDeg(p0), body.elements.peri)).toBeLessThan(1.5);
+    }
+  });
+});
+
+describe("自转轴方向与月相", () => {
+  const byId = (id) => PLANETS.find((p) => p.id === id);
+  const dot = (a, b) => a.x * b.x + a.y * b.y + a.z * b.z;
+  const unit = (p) => {
+    const r = Math.hypot(p.x, p.y, p.z);
+    return { x: p.x / r, y: p.y / r, z: p.z / r };
+  };
+
+  it("地球北极在 6 月夏至最偏向太阳、12 月冬至最背离太阳", () => {
+    const earth = byId("earth");
+    const pole = poleVector(earth.obliquityDeg, earth.poleLonDeg);
+    const sunDir = (day) => {
+      const p = unit(planetaryState(earth.elements, dateToJD(new Date(`${day}T00:00:00Z`))).position);
+      return { x: -p.x, y: -p.y, z: -p.z };
+    };
+    const sin23 = Math.sin(23.44 * DEG);
+    expect(dot(pole, sunDir("2025-06-21"))).toBeCloseTo(sin23, 2);
+    expect(dot(pole, sunDir("2025-12-21"))).toBeCloseTo(-sin23, 2);
+    expect(Math.abs(dot(pole, sunDir("2025-03-20")))).toBeLessThan(0.01);
+  });
+
+  it("土星 2025 年 5 月环面穿越：太阳几乎位于土星赤道面内", () => {
+    const saturn = byId("saturn");
+    const pole = poleVector(saturn.obliquityDeg, saturn.poleLonDeg);
+    const p = unit(planetaryState(saturn.elements, dateToJD(new Date("2025-05-06T00:00:00Z"))).position);
+    expect(Math.abs(dot(pole, p))).toBeLessThan(Math.sin(1 * DEG));
+  });
+
+  it("月相与真实日期一致：2025-01-29 新月、2025-02-12 满月", () => {
+    const moon = MOONS.find((m) => m.id === "moon");
+    const elong = (iso) => {
+      const jd = dateToJD(new Date(iso));
+      const earth = planetaryState(byId("earth").elements, jd).position;
+      const sunLon = Math.atan2(-earth.y, -earth.x);
+      const moonLon = satelliteAngle(jd, moon.periodDays, moon.epochLonDeg);
+      const d = Math.abs(norm2pi(moonLon - sunLon)) / DEG;
+      return d > 180 ? 360 - d : d;
+    };
+    // 平黄经不含中心差（≤ 6.3°），留 8° 余量
+    expect(elong("2025-01-29T12:36:00Z")).toBeLessThan(8);
+    expect(elong("2025-02-12T13:53:00Z")).toBeGreaterThan(172);
+  });
+
+  it("逆行卫星公转角随时间递减", () => {
+    expect(satelliteAngle(J2000 + 1, 5.877, 0, true)).toBeLessThan(0);
+    expect(satelliteAngle(J2000 + 1, 5.877, 0, false)).toBeGreaterThan(0);
   });
 });

@@ -69,6 +69,7 @@ export function positionFromEccentricAnomaly(E, a, e) {
 
 /**
  * 轨道平面坐标 → 黄道坐标（运用 ω、i、Ω 三个欧拉旋转）。
+ * 注意第一个角是**近日点幅角** ω（从升交点量起），不是近日点黄经 ϖ = Ω + ω。
  * 输入角度单位为度。
  */
 export function orbitalPlaneToEcliptic(xOrb, yOrb, periDeg, incDeg, nodeDeg, retrograde = false) {
@@ -111,7 +112,8 @@ export function planetaryState(elements, jd) {
   const M = ((L - peri) % 360 + 540) % 360 - 180;
   const E = solveKepler(M * DEG, e);
   const { xOrb, yOrb, trueAnomaly, radius } = positionFromEccentricAnomaly(E, a, e);
-  const position = orbitalPlaneToEcliptic(xOrb, yOrb, peri, inc, node);
+  // JPL 表给的是近日点黄经 ϖ，旋转要用近日点幅角 ω = ϖ − Ω
+  const position = orbitalPlaneToEcliptic(xOrb, yOrb, peri - node, inc, node);
   return { position, trueAnomaly, radius };
 }
 
@@ -141,15 +143,34 @@ export function sampleOrbit(elements, jd, samples = 512) {
   for (let k = 0; k < samples; k++) {
     const E = (k / samples) * 2 * Math.PI;
     const { xOrb, yOrb } = positionFromEccentricAnomaly(E, a, e);
-    pts.push(orbitalPlaneToEcliptic(xOrb, yOrb, peri, inc, node));
+    pts.push(orbitalPlaneToEcliptic(xOrb, yOrb, peri - node, inc, node));
   }
   return pts;
+}
+
+/**
+ * 卫星公转角（弧度）：epochDeg 为 J2000 时刻的平黄经/平经度，periodDays 为恒星周期。
+ * 圆轨道近似，逆行卫星角度递减。
+ */
+export function satelliteAngle(jd, periodDays, epochDeg = 0, retrograde = false) {
+  const dir = retrograde ? -1 : 1;
+  return epochDeg * DEG + (dir * 2 * Math.PI * (jd - J2000)) / periodDays;
 }
 
 /** 自转角（弧度，长期累加）：rotationHours 为负表示逆行 */
 export function spinAngle(jd, rotationHours) {
   const rotations = ((jd - J2000) * 24) / rotationHours;
   return rotations * 2 * Math.PI;
+}
+
+/**
+ * 自转轴北极的黄道坐标单位向量。
+ * obliquityDeg 为倾角（> 90° 表示逆向自转），poleLonDeg 为北极向黄道面投影的黄经。
+ */
+export function poleVector(obliquityDeg, poleLonDeg = 180) {
+  const t = obliquityDeg * DEG;
+  const l = poleLonDeg * DEG;
+  return { x: Math.sin(t) * Math.cos(l), y: Math.sin(t) * Math.sin(l), z: Math.cos(t) };
 }
 
 export const deg2rad = (d) => d * DEG;
