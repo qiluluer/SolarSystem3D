@@ -4,6 +4,10 @@
  * 行星轨道根数来源：NASA JPL "Approximate Positions of the Planets"
  * （J2000 历元，1800–2050 年精度约 10 角分）。每个根数附带每儒略世纪的变化率。
  * 谷神星数据来源：JPL SBDB（历元 JD 2461200.5），已换算到 J2000 平均黄经。
+ * 注意：所有天体的 peri 都是近日点黄经 ϖ = Ω + ω（与 JPL 行星表一致），不是近日点幅角 ω。
+ *
+ * poleLonDeg：自转轴北极（右手定则）向黄道面投影的黄经，由 IAU 自转轴赤经赤纬换算，
+ * 决定轴倾斜的方向（例如地球北极倾向黄经 90°，因此 6 月北半球夏至）。缺省为 180°。
  * 半径、自转周期、轨道半长轴等物理量来源：NASA Planetary Fact Sheet。
  * 卫星轨道取平均圆轨道近似，周期为真实恒星周期。
  */
@@ -40,6 +44,7 @@ export const PLANETS = [
     radiusKm: 2_439.7,
     rotationHours: 1_407.6,
     obliquityDeg: 0.034,
+    poleLonDeg: 318.2,
     displayRadius: 0.42,
     texture: "mercury",
     color: "#b8a698",
@@ -62,6 +67,7 @@ export const PLANETS = [
     radiusKm: 6_051.8,
     rotationHours: 5_832.5,
     obliquityDeg: 177.4,
+    poleLonDeg: 210.2,
     displayRadius: 0.8,
     texture: "venus",
     color: "#e8c98a",
@@ -84,6 +90,7 @@ export const PLANETS = [
     radiusKm: 6_371,
     rotationHours: 23.9345,
     obliquityDeg: 23.44,
+    poleLonDeg: 90,
     displayRadius: 0.86,
     texture: "earth",
     color: "#6ea8ff",
@@ -107,6 +114,7 @@ export const PLANETS = [
     radiusKm: 3_389.5,
     rotationHours: 24.6229,
     obliquityDeg: 25.19,
+    poleLonDeg: 354.8,
     displayRadius: 0.58,
     texture: "mars",
     color: "#e07a4f",
@@ -129,6 +137,7 @@ export const PLANETS = [
     radiusKm: 69_911,
     rotationHours: 9.925,
     obliquityDeg: 3.13,
+    poleLonDeg: 247.8,
     displayRadius: 2.55,
     texture: "jupiter",
     color: "#d9b38c",
@@ -151,6 +160,7 @@ export const PLANETS = [
     radiusKm: 58_232,
     rotationHours: 10.656,
     obliquityDeg: 26.73,
+    poleLonDeg: 79.5,
     displayRadius: 2.15,
     texture: "saturn",
     color: "#e6cf9e",
@@ -174,6 +184,7 @@ export const PLANETS = [
     radiusKm: 25_362,
     rotationHours: 17.24,
     obliquityDeg: 97.77,
+    poleLonDeg: 77.6,
     displayRadius: 1.45,
     texture: "uranus",
     color: "#9fd8dd",
@@ -196,6 +207,7 @@ export const PLANETS = [
     radiusKm: 24_622,
     rotationHours: 16.11,
     obliquityDeg: 28.32,
+    poleLonDeg: 319.2,
     displayRadius: 1.38,
     texture: "neptune",
     color: "#6f8fe8",
@@ -218,6 +230,7 @@ export const PLANETS = [
     radiusKm: 1_188.3,
     rotationHours: 153.2928,
     obliquityDeg: 122.5,
+    poleLonDeg: 137.4,
     displayRadius: 0.34,
     texture: "pluto",
     color: "#cbb9a8",
@@ -245,7 +258,7 @@ export const PLANETS = [
     color: "#9a938c",
     elements: {
       a: 2.77, e: 0.0797, i: 10.6,
-      L: 78.2643, peri: 73.3, node: 80.2,
+      L: 158.4643, peri: 153.5, node: 80.2,
       rates: { a: 0, e: 0, i: 0, L: 7826.7857, peri: 0, node: 0 },
     },
     desc: "小行星带中最大的天体，也是唯一位于内太阳系的矮行星，约占小行星带总质量的三分之一。黎明号发现它表面存在水冰与亮斑。",
@@ -373,7 +386,8 @@ export const PLANETS = [
 
 /**
  * 卫星数据。orbitKm 为平均轨道半径，periodDays 为真实恒星周期；
- * 倾斜角取相对母星赤道面（月球相对黄道面）。
+ * 倾斜角取相对母星赤道面（月球相对黄道面）：除 orbitPlane: "ecliptic" 外，卫星轨道随母星自转轴一起倾斜。
+ * epochLonDeg 为 J2000 时刻的平黄经（目前只给了月球，用来让月相与真实日期一致）。
  * 潮汐锁定：自转周期 = 公转周期。
  */
 export const MOONS = [
@@ -381,7 +395,7 @@ export const MOONS = [
     id: "moon", name: "月球", en: "Moon", parent: "earth",
     radiusKm: 1_737.4, orbitKm: 384_400, periodDays: 27.321661,
     displayRadius: 0.24, texture: "moon", color: "#cfcfcf",
-    orbitPlane: "ecliptic", inclinationDeg: 5.145,
+    orbitPlane: "ecliptic", inclinationDeg: 5.145, epochLonDeg: 218.3165,
     desc: "地球唯一的天然卫星，因潮汐锁定永远以同一面朝向地球。它稳定了地球的自转轴，也塑造了潮汐。",
   },
   {
