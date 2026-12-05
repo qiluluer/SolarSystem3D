@@ -4,6 +4,8 @@
 [![Tests](https://img.shields.io/badge/tests-55%20passed-brightgreen)](tests/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
+**在线演示（GitHub Pages）：<https://qiluluer.github.io/SolarSystem3D/>**
+
 > 2026 秋季《计算机基础》课程大作业
 > 参考「从细胞到奇点」(Cell to Singularity) 超越玩法中的太阳系，使用 Three.js 实现的浏览器 3D 太阳系。行星位置由 JPL 近似轨道根数实时计算，支持聚焦浏览、真实自转/公转与时间流速控制。
 
@@ -372,6 +374,7 @@ npm test
 ## 版本与复现条件
 
 - 公开仓库：**https://github.com/qiluluer/SolarSystem3D**（只读公开，可在线查阅提交历史与标签）
+- 在线演示：**https://qiluluer.github.io/SolarSystem3D/**（GitHub Pages 静态部署，打开即用，无需安装）
 - 最终提交版本：标签 **`v1.0.0`**（本仓库对应 commit 以该标签为准）
 - 开发/验证环境：Windows 10/11 x64，Node 26.14.0（亦兼容 ≥ 20.19），Edge 无头截图，1600×1000
 - 无外部服务依赖；`npm install && npm run dev` 即可完整复现
