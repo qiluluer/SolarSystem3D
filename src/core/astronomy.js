@@ -3,9 +3,14 @@
  *
  * 坐标约定：输出为 J2000 黄道坐标（x 指向春分点，z 指向黄道北极，y 与之成右手系）。
  * 渲染层再把 (x, y, z)_ecliptic 映射为 three.js 的 (x, z, -y)。
+ *
+ * 轨道根数采用 JPL「Approximate Positions of the Planets」约定：
+ * L 为平黄经，peri 为近日点黄经 ϖ（= 幅角 ω + 升交点黄经 Ω），M = L − ϖ。
  */
 
 export const J2000 = 2_451_545.0;
+/** J2000 平黄赤交角（度），用于赤道坐标极点 → 黄道坐标 */
+export const OBLIQUITY_DEG = 23.4392911;
 const DEG = Math.PI / 180;
 const DAYS_PER_CENTURY = 36_525;
 
@@ -69,10 +74,11 @@ export function positionFromEccentricAnomaly(E, a, e) {
 
 /**
  * 轨道平面坐标 → 黄道坐标（运用 ω、i、Ω 三个欧拉旋转）。
+ * 注意传入的是近日点幅角 ω = ϖ − Ω，而不是近日点黄经 ϖ。
  * 输入角度单位为度。
  */
-export function orbitalPlaneToEcliptic(xOrb, yOrb, periDeg, incDeg, nodeDeg, retrograde = false) {
-  const w = periDeg * DEG;
+export function orbitalPlaneToEcliptic(xOrb, yOrb, argPeriDeg, incDeg, nodeDeg, retrograde = false) {
+  const w = argPeriDeg * DEG;
   const i = incDeg * DEG * (retrograde ? -1 : 1);
   const O = nodeDeg * DEG;
   const cosW = Math.cos(w), sinW = Math.sin(w);
@@ -94,7 +100,9 @@ export function orbitalPlaneToEcliptic(xOrb, yOrb, periDeg, incDeg, nodeDeg, ret
 
 /**
  * 行星在给定儒略日的轨道状态。
- * @param {object} elements JPL 近似轨道根数（a, e, i, L, peri, node + rates）
+ * @param {object} elements JPL 近似轨道根数（a, e, i, L, peri ϖ, node + rates）。
+ *   哈雷彗星这类受行星摄动显著的天体改用 perihelionJD + periodDays 锚定，
+ *   保证每个真实近日点时刻都能精确复现。
  * @param {number} jd 儒略日
  * @returns {{ position: {x,y,z}, trueAnomaly: number, radius: number }}
  */
@@ -104,14 +112,23 @@ export function planetaryState(elements, jd) {
   const a = elements.a + (r.a || 0) * T;
   const e = elements.e + (r.e || 0) * T;
   const inc = elements.i + (r.i || 0) * T;
-  const L = elements.L + (r.L || 0) * T;
+  const L = (elements.L ?? 0) + (r.L || 0) * T;
   const peri = elements.peri + (r.peri || 0) * T;
   const node = elements.node + (r.node || 0) * T;
 
-  const M = ((L - peri) % 360 + 540) % 360 - 180;
+  let M;
+  if (elements.perihelionJD != null && elements.periodDays) {
+    const cycles = (jd - elements.perihelionJD) / elements.periodDays;
+    M = 360 * (cycles - Math.floor(cycles));
+    if (M > 180) M -= 360;
+  } else {
+    M = ((L - peri) % 360 + 540) % 360 - 180;
+  }
+
   const E = solveKepler(M * DEG, e);
   const { xOrb, yOrb, trueAnomaly, radius } = positionFromEccentricAnomaly(E, a, e);
-  const position = orbitalPlaneToEcliptic(xOrb, yOrb, peri, inc, node);
+  // JPL 约定 peri 为近日点黄经 ϖ，旋转链需要的是幅角 ω = ϖ − Ω
+  const position = orbitalPlaneToEcliptic(xOrb, yOrb, peri - node, inc, node);
   return { position, trueAnomaly, radius };
 }
 
@@ -141,7 +158,7 @@ export function sampleOrbit(elements, jd, samples = 512) {
   for (let k = 0; k < samples; k++) {
     const E = (k / samples) * 2 * Math.PI;
     const { xOrb, yOrb } = positionFromEccentricAnomaly(E, a, e);
-    pts.push(orbitalPlaneToEcliptic(xOrb, yOrb, peri, inc, node));
+    pts.push(orbitalPlaneToEcliptic(xOrb, yOrb, peri - node, inc, node));
   }
   return pts;
 }
@@ -150,6 +167,130 @@ export function sampleOrbit(elements, jd, samples = 512) {
 export function spinAngle(jd, rotationHours) {
   const rotations = ((jd - J2000) * 24) / rotationHours;
   return rotations * 2 * Math.PI;
+}
+
+/**
+ * IAU 自转角 W：绕物理自转轴、右手正向，W = W0 + rate·(JD − J2000)。
+ * @param {object} spin { w0Deg, rateDegPerDay }
+ * @returns {number} [0, 2π)
+ */
+export function iauSpinAngle(jd, spin) {
+  return norm2pi(deg2rad(spin.w0Deg + spin.rateDegPerDay * (jd - J2000)));
+}
+
+/**
+ * 赤道坐标极点（RA/Dec，度）→ J2000 黄道单位向量。
+ * 用于把天体的真实自转轴方向带入场景，保证季节/极昼与真实日期一致。
+ */
+export function equatorialPoleToEcliptic(raDeg, decDeg) {
+  const ra = raDeg * DEG;
+  const dec = decDeg * DEG;
+  const eps = OBLIQUITY_DEG * DEG;
+  const xEq = Math.cos(dec) * Math.cos(ra);
+  const yEq = Math.cos(dec) * Math.sin(ra);
+  const zEq = Math.sin(dec);
+  return {
+    x: xEq,
+    y: yEq * Math.cos(eps) + zEq * Math.sin(eps),
+    z: -yEq * Math.sin(eps) + zEq * Math.cos(eps),
+  };
+}
+
+/** 黄道坐标 → 场景坐标（与渲染层的 (x, z, -y) 映射一致） */
+export function eclipticToScene({ x, y, z }) {
+  return { x, y: z, z: -y };
+}
+
+/**
+ * 天体自转轴在场景坐标中的单位向量：
+ * 优先使用 IAU 极点（真实指向）；缺少极点数据时按 obliquityDeg 朝黄经 90° 倾斜。
+ */
+export function spinAxisScene(data) {
+  if (data.spin && Number.isFinite(data.spin.poleRA)) {
+    return eclipticToScene(equatorialPoleToEcliptic(data.spin.poleRA, data.spin.poleDec));
+  }
+  const tilt = deg2rad(data.obliquityDeg || 0);
+  return eclipticToScene({ x: 0, y: Math.sin(tilt), z: Math.cos(tilt) });
+}
+
+/**
+ * 月球地心黄道位置（Meeus《天文算法》第 47 章截断 ELP 序列，黄经误差约 0.02°）。
+ * @returns {{ lambdaRad: number, betaRad: number, distanceKm: number }}
+ */
+export function moonEclipticState(jd) {
+  const d = jd - J2000;
+  const sin = (deg) => Math.sin(deg * DEG);
+  const Lp = 218.3164477 + 13.17639648 * d;
+  const D = 297.8501921 + 12.19074912 * d;
+  const M = 357.5291092 + 0.98560028 * d;
+  const Mp = 134.9633964 + 13.06499295 * d;
+  const F = 93.272095 + 13.22935024 * d;
+
+  const lambda = Lp
+    + 6.288774 * sin(Mp)
+    + 1.274027 * sin(2 * D - Mp)
+    + 0.658314 * sin(2 * D)
+    + 0.213618 * sin(2 * Mp)
+    - 0.185116 * sin(M)
+    - 0.114332 * sin(2 * F)
+    + 0.058793 * sin(2 * D - 2 * Mp)
+    + 0.057066 * sin(2 * D - M - Mp)
+    + 0.053322 * sin(2 * D + Mp)
+    + 0.045758 * sin(2 * D - M)
+    - 0.040923 * sin(M - Mp)
+    - 0.03472 * sin(D)
+    - 0.030383 * sin(M + Mp)
+    + 0.015327 * sin(2 * D - 2 * F)
+    - 0.012528 * sin(Mp + 2 * F)
+    + 0.01098 * sin(Mp - 2 * F)
+    + 0.010675 * sin(4 * D - Mp)
+    + 0.010034 * sin(3 * Mp)
+    + 0.008548 * sin(4 * D - 2 * Mp);
+
+  const beta = 5.128122 * sin(F)
+    + 0.280602 * sin(Mp + F)
+    + 0.277693 * sin(Mp - F)
+    + 0.173237 * sin(2 * D - F)
+    + 0.055413 * sin(2 * D - Mp + F)
+    + 0.046271 * sin(2 * D - Mp - F)
+    + 0.032573 * sin(2 * D + F)
+    + 0.017198 * sin(2 * Mp + F)
+    + 0.009266 * sin(2 * D + Mp - F)
+    + 0.008822 * sin(2 * Mp - F)
+    + 0.008216 * sin(2 * D - M - F)
+    + 0.004324 * sin(2 * D - 2 * Mp - F)
+    + 0.0042 * sin(2 * D + Mp + F)
+    - 0.003359 * sin(2 * D + M - F);
+
+  const distanceKm = 385000.56
+    - 20905.355 * Math.cos(Mp * DEG)
+    - 3699.111 * Math.cos((2 * D - Mp) * DEG)
+    - 2955.968 * Math.cos(2 * D * DEG)
+    - 569.925 * Math.cos(2 * Mp * DEG)
+    + 246.158 * Math.cos((2 * D - 2 * Mp) * DEG)
+    - 204.586 * Math.cos((2 * D - M - Mp) * DEG)
+    - 170.733 * Math.cos((2 * D + Mp) * DEG)
+    - 152.137 * Math.cos((2 * D - M) * DEG)
+    - 129.62 * Math.cos((M - Mp) * DEG)
+    + 108.743 * Math.cos(D * DEG)
+    + 104.755 * Math.cos((M + Mp) * DEG);
+
+  return {
+    lambdaRad: norm2pi(lambda * DEG),
+    betaRad: beta * DEG,
+    distanceKm,
+  };
+}
+
+/**
+ * 环带粒子的公转相位：绝对天数直接代入双精度计算并取模，
+ * 避免在着色器里用 float32 长时间累加导致高速快进时丢精度。
+ * @param {number} angle0Rad 初始相位（弧度）
+ * @param {number} days 自 J2000 起的绝对天数
+ * @param {number} angularSpeedRadPerDay 开普勒角速度（弧度/天）
+ */
+export function wrappedOrbitPhase(angle0Rad, days, angularSpeedRadPerDay) {
+  return norm2pi(angle0Rad + days * angularSpeedRadPerDay);
 }
 
 export const deg2rad = (d) => d * DEG;

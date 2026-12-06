@@ -1,11 +1,17 @@
 /**
  * 太阳系数据表（单位：km / AU / 天 / 小时 / 度）
  *
- * 行星轨道根数来源：NASA JPL "Approximate Positions of the Planets"
- * （J2000 历元，1800–2050 年精度约 10 角分）。每个根数附带每儒略世纪的变化率。
- * 谷神星数据来源：JPL SBDB（历元 JD 2461200.5），已换算到 J2000 平均黄经。
- * 半径、自转周期、轨道半长轴等物理量来源：NASA Planetary Fact Sheet。
- * 卫星轨道取平均圆轨道近似，周期为真实恒星周期。
+ * 轨道根数统一采用 JPL 约定：L 为平黄经，peri 为近日点黄经 ϖ（= 幅角 ω + 升交点 Ω），
+ * M = L − ϖ。行星数据来自 NASA JPL "Approximate Positions of the Planets"
+ * （J2000 历元，1800–2050 年精度约 10 角分）；矮行星等采用 JPL SBDB 历元根数换算到 J2000。
+ * 谷神星同样换算为 ϖ = 73.6° + 80.3° = 153.9°，与其它天体约定一致。
+ * 哈雷彗星受行星摄动显著，用两次真实近日点（1986-02-09、2061-07-28）锚定平近点角。
+ *
+ * spin：IAU 自转要素——物理自转轴极点（赤道坐标 RA/Dec）与赤道自转角
+ * W = W0 + rate·(JD − J2000)（度/天，绕该极点右手正向）。金星使用逆行自转极
+ * （IAU 北天极的对跖点），因此其速率取正值即为真实逆行方向。
+ * 半径、自转周期、轨道半长轴等物理量来源：NASA Planetary Fact Sheet / IAU WGCCRE。
+ * 卫星轨道取平均圆轨道近似，周期为真实恒星周期；轨道面默认跟随母星赤道面。
  */
 
 export const AU_KM = 149_597_870.7;
@@ -21,6 +27,7 @@ export const SUN = {
   radiusKm: 696_340,
   rotationHours: 609.12,
   obliquityDeg: 7.25,
+  spin: { poleRA: 286.13, poleDec: 63.87, w0Deg: 84.176, rateDegPerDay: 14.1844 },
   displayRadius: 5.2,
   texture: "sun",
   color: "#ffcf6b",
@@ -40,6 +47,7 @@ export const PLANETS = [
     radiusKm: 2_439.7,
     rotationHours: 1_407.6,
     obliquityDeg: 0.034,
+    spin: { poleRA: 281.0103, poleDec: 61.4155, w0Deg: 329.5988, rateDegPerDay: 6.1385108 },
     displayRadius: 0.42,
     texture: "mercury",
     color: "#b8a698",
@@ -62,6 +70,9 @@ export const PLANETS = [
     radiusKm: 6_051.8,
     rotationHours: 5_832.5,
     obliquityDeg: 177.4,
+    // IAU 北天极为 (272.76°, +67.16°)、W = 160.20° − 1.4813688°/d；
+    // 取对跖点作为物理自转轴并翻转 W 符号，得到真实逆行自转
+    spin: { poleRA: 92.76, poleDec: -67.16, w0Deg: 199.8, rateDegPerDay: 1.4813688 },
     displayRadius: 0.8,
     texture: "venus",
     color: "#e8c98a",
@@ -84,6 +95,8 @@ export const PLANETS = [
     radiusKm: 6_371,
     rotationHours: 23.9345,
     obliquityDeg: 23.44,
+    // 极点在黄道坐标中位于黄经 90°，使夏至/冬至落在真实的 6 月与 12 月
+    spin: { poleRA: 0, poleDec: 90, w0Deg: 190.147, rateDegPerDay: 360.9856235 },
     displayRadius: 0.86,
     texture: "earth",
     color: "#6ea8ff",
@@ -107,6 +120,7 @@ export const PLANETS = [
     radiusKm: 3_389.5,
     rotationHours: 24.6229,
     obliquityDeg: 25.19,
+    spin: { poleRA: 317.681, poleDec: 52.887, w0Deg: 176.63, rateDegPerDay: 350.89198226 },
     displayRadius: 0.58,
     texture: "mars",
     color: "#e07a4f",
@@ -129,6 +143,7 @@ export const PLANETS = [
     radiusKm: 69_911,
     rotationHours: 9.925,
     obliquityDeg: 3.13,
+    spin: { poleRA: 268.057, poleDec: 64.495, w0Deg: 284.95, rateDegPerDay: 870.536 },
     displayRadius: 2.55,
     texture: "jupiter",
     color: "#d9b38c",
@@ -151,6 +166,7 @@ export const PLANETS = [
     radiusKm: 58_232,
     rotationHours: 10.656,
     obliquityDeg: 26.73,
+    spin: { poleRA: 40.589, poleDec: 83.537, w0Deg: 38.9, rateDegPerDay: 810.7939024 },
     displayRadius: 2.15,
     texture: "saturn",
     color: "#e6cf9e",
@@ -174,6 +190,8 @@ export const PLANETS = [
     radiusKm: 25_362,
     rotationHours: 17.24,
     obliquityDeg: 97.77,
+    // IAU 自转极点在南黄纬约 8°，自转轴几乎躺在轨道面上
+    spin: { poleRA: 257.311, poleDec: -15.175, w0Deg: 203.81, rateDegPerDay: 501.1600928 },
     displayRadius: 1.45,
     texture: "uranus",
     color: "#9fd8dd",
@@ -196,6 +214,7 @@ export const PLANETS = [
     radiusKm: 24_622,
     rotationHours: 16.11,
     obliquityDeg: 28.32,
+    spin: { poleRA: 299.36, poleDec: 43.46, w0Deg: 253.18, rateDegPerDay: 536.3128492 },
     displayRadius: 1.38,
     texture: "neptune",
     color: "#6f8fe8",
@@ -218,6 +237,7 @@ export const PLANETS = [
     radiusKm: 1_188.3,
     rotationHours: 153.2928,
     obliquityDeg: 122.5,
+    spin: { poleRA: 132.993, poleDec: -6.163, w0Deg: 302.695, rateDegPerDay: 56.3625225 },
     displayRadius: 0.34,
     texture: "pluto",
     color: "#cbb9a8",
@@ -240,13 +260,16 @@ export const PLANETS = [
     radiusKm: 469.7,
     rotationHours: 9.07417,
     obliquityDeg: 4,
+    spin: { poleRA: 291.418, poleDec: 66.764, w0Deg: 170.9, rateDegPerDay: 952.1532 },
     displayRadius: 0.2,
     texture: "ceres",
     color: "#9a938c",
     elements: {
-      a: 2.77, e: 0.0797, i: 10.6,
-      L: 78.2643, peri: 73.3, node: 80.2,
-      rates: { a: 0, e: 0, i: 0, L: 7826.7857, peri: 0, node: 0 },
+      // 由 JPL SBDB（周期 1681.34 d、2027-07-11 近日点）换算到 J2000，与其它天体同约定：
+      // peri = ϖ = ω + Ω = 73.6° + 80.3°，L0 = ϖ + M0
+      a: 2.7672, e: 0.0788, i: 10.586,
+      L: 161.55, peri: 153.9, node: 80.3,
+      rates: { a: 0, e: 0, i: 0, L: 7820.5, peri: 0, node: 0 },
     },
     desc: "小行星带中最大的天体，也是唯一位于内太阳系的矮行星，约占小行星带总质量的三分之一。黎明号发现它表面存在水冰与亮斑。",
     extra: [
@@ -357,9 +380,12 @@ export const PLANETS = [
     color: "#9fd4e8",
     shape: { scale: [1.6, 0.86, 1.0], lumps: 0.18, seed: 5.2, waist: 0.24 },
     elements: {
-      a: 17.92863505, e: 0.967936, i: 162.19053004,
-      L: 237.230687, peri: 171.340379, node: 59.09894721,
-      rates: { a: 0, e: 0, i: 0, L: 474.2130029, peri: 0, node: 0 },
+      // 轨道形状取 JPL SBDB；近日点用两次真实通过锚定（1986-02-09 11:00 UT、2061-07-28），
+      // 使下一次近日点与真实时间一致，不受平均周期漂移影响
+      a: 17.834, e: 0.96714, i: 162.26,
+      peri: 169.75, node: 58.42,
+      perihelionJD: 2446470.96, periodDays: 27562.54,
+      rates: { a: 0, e: 0, i: 0, peri: 0, node: 0 },
     },
     desc: "最著名的短周期彗星，约每 76 年回到太阳附近一次。1986 年探测器首次拍到它 15×8 km 的“花生”状彗核；越靠近太阳，彗发与彗尾越壮观。",
     extra: [
@@ -381,7 +407,7 @@ export const MOONS = [
     id: "moon", name: "月球", en: "Moon", parent: "earth",
     radiusKm: 1_737.4, orbitKm: 384_400, periodDays: 27.321661,
     displayRadius: 0.24, texture: "moon", color: "#cfcfcf",
-    orbitPlane: "ecliptic", inclinationDeg: 5.145,
+    orbitPlane: "ecliptic", ephemeris: "moon",
     desc: "地球唯一的天然卫星，因潮汐锁定永远以同一面朝向地球。它稳定了地球的自转轴，也塑造了潮汐。",
   },
   {

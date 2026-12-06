@@ -2,8 +2,10 @@
  * 环带渲染：小行星带 / 柯伊伯带。
  *
  * 每颗粒子只存静态属性（真实 AU 半径、初始相位、竖直偏移、大小、颜色），
- * 公转相位完全由顶点着色器按“每帧天数 × 开普勒角速度”实时计算——
- * CPU 每帧不需要更新任何粒子位置，数万颗粒子只花一次 GPU draw call。
+ * 公转相位由 CPU 按“自 J2000 起的绝对天数 × 开普勒角速度”以双精度计算，
+ * 取模后写入 aPhase 属性（float32 只存 [0, 2π) 的值，不承担时间累加）——
+ * 哪怕高速快进上万年，相位也不会因浮点累加而丢失精度。
+ * 数万颗粒子仍只花一次 GPU draw call。
  */
 import * as THREE from "three";
 import {
@@ -12,16 +14,18 @@ import {
   DIST_EXPONENT,
   orbitUnits,
 } from "../core/scaling.js";
+import { wrappedOrbitPhase } from "../core/astronomy.js";
+
+const TWO_PI = Math.PI * 2;
 
 const VERTEX_SHADER = /* glsl */ `
-  uniform float uTimeDays;
   uniform float uMode;      // 0 = 视觉压缩, 1 = 真实距离
   uniform float uPixelRatio;
   uniform float uSizeScale;
   uniform float uFocusBoost;
 
   attribute float aRadius;  // 真实轨道半径（AU）
-  attribute float aAngle;   // 初始相位
+  attribute float aPhase;   // 当前公转相位（CPU 双精度计算）
   attribute float aY;       // 竖直偏移（AU）
   attribute float aSize;
   attribute vec3 aColor;
@@ -29,7 +33,6 @@ const VERTEX_SHADER = /* glsl */ `
   varying vec3 vColor;
   varying float vRot;
 
-  const float TWO_PI = 6.28318530718;
   const float AU_SCALE = ${AU_SCALE.toFixed(1)};
   const float VISUAL_AU_SCALE = ${VISUAL_AU_SCALE.toFixed(1)};
 
@@ -39,9 +42,7 @@ const VERTEX_SHADER = /* glsl */ `
     float r = mix(rVisual, rTrue, uMode);
     float localScale = r / aRadius;
 
-    // 开普勒第三定律：T(年) = a^1.5，角速度 = 2π / (365.25 · a^1.5)
-    float omega = TWO_PI / (365.25 * pow(aRadius, 1.5));
-    float angle = mod(aAngle + uTimeDays * omega, TWO_PI);
+    float angle = aPhase;
 
     vec3 pos = vec3(cos(angle) * r, aY * localScale, -sin(angle) * r);
     vec4 mv = modelViewMatrix * vec4(pos, 1.0);
@@ -52,7 +53,7 @@ const VERTEX_SHADER = /* glsl */ `
     gl_PointSize = clamp(size, 1.2 * uPixelRatio, 9.0 * uPixelRatio);
 
     vColor = aColor;
-    vRot = aAngle * 7.0;
+    vRot = aPhase * 7.0;
   }
 `;
 
@@ -123,6 +124,8 @@ export function createBelt(data, { mode = "visual" } = {}) {
   const aY = new Float32Array(count);
   const aSize = new Float32Array(count);
   const aColor = new Float32Array(count * 3);
+  // 开普勒角速度（弧度/天）：T(年) = a^1.5
+  const omega = new Float64Array(count);
 
   const palette = data.palette.map((hex) => new THREE.Color(hex).convertSRGBToLinear());
   const [sizeMin, sizeMax] = data.sizeRange;
@@ -131,6 +134,7 @@ export function createBelt(data, { mode = "visual" } = {}) {
     const au = data.auMin + Math.random() * (data.auMax - data.auMin);
     aRadius[i] = au;
     aAngle[i] = Math.random() * Math.PI * 2;
+    omega[i] = TWO_PI / (365.25 * Math.pow(au, 1.5));
     const sigma = data.thickness * 0.32;
     aY[i] = Math.max(-data.thickness * 0.6, Math.min(data.thickness * 0.6, gaussian() * sigma));
     const bright = Math.random() < 0.05 ? 1.9 : 1;
@@ -142,17 +146,20 @@ export function createBelt(data, { mode = "visual" } = {}) {
     aColor[i * 3 + 2] = color.b;
   }
 
+  const aPhase = new Float32Array(aAngle);
+  const phaseAttr = new THREE.BufferAttribute(aPhase, 1);
+  phaseAttr.setUsage(THREE.DynamicDrawUsage);
+
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
   geometry.setAttribute("aRadius", new THREE.BufferAttribute(aRadius, 1));
-  geometry.setAttribute("aAngle", new THREE.BufferAttribute(aAngle, 1));
+  geometry.setAttribute("aPhase", phaseAttr);
   geometry.setAttribute("aY", new THREE.BufferAttribute(aY, 1));
   geometry.setAttribute("aSize", new THREE.BufferAttribute(aSize, 1));
   geometry.setAttribute("aColor", new THREE.BufferAttribute(aColor, 3));
 
   const material = new THREE.ShaderMaterial({
     uniforms: {
-      uTimeDays: { value: 0 },
       uMode: { value: mode === "true" ? 1 : 0 },
       uPixelRatio: { value: Math.min(window.devicePixelRatio || 1, 2) },
       uSizeScale: { value: 1 },
@@ -241,8 +248,12 @@ export function createBelt(data, { mode = "visual" } = {}) {
     setFocusBoost(active) {
       material.uniforms.uFocusBoost.value = active ? 1.8 : 1;
     },
-    update(deltaDays) {
-      material.uniforms.uTimeDays.value += deltaDays;
+    update(daysSinceJ2000) {
+      const phase = phaseAttr.array;
+      for (let i = 0; i < count; i++) {
+        phase[i] = wrappedOrbitPhase(aAngle[i], daysSinceJ2000, omega[i]);
+      }
+      phaseAttr.needsUpdate = true;
     },
     get outerUnits() {
       return outerUnits;

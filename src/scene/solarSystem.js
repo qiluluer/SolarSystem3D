@@ -20,6 +20,10 @@ import {
   planetaryState,
   sampleOrbit,
   spinAngle,
+  iauSpinAngle,
+  spinAxisScene,
+  moonEclipticState,
+  norm2pi,
   deg2rad,
 } from "../core/astronomy.js";
 import {
@@ -32,6 +36,23 @@ import { createBelt } from "./belts.js";
 
 const ORBIT_SAMPLES = 640;
 const MOON_LABEL_RANGE = 45;
+
+const Y_AXIS = new THREE.Vector3(0, 1, 0);
+const X_AXIS = new THREE.Vector3(1, 0, 0);
+
+/** 由真实自转轴（IAU 极点或倾角回退）构造 tiltGroup 的朝向 */
+function tiltQuaternion(data) {
+  const axis = spinAxisScene(data);
+  return new THREE.Quaternion().setFromUnitVectors(
+    Y_AXIS,
+    new THREE.Vector3(axis.x, axis.y, axis.z).normalize()
+  );
+}
+
+function bodySpinAngle(jd, data) {
+  if (data.spin) return iauSpinAngle(jd, data.spin);
+  return norm2pi(spinAngle(jd, data.rotationHours));
+}
 
 function makeLabel(text, color, variant) {
   const el = document.createElement("div");
@@ -411,8 +432,8 @@ export class SolarSystem {
 
     this.labelsVisible = true;
     this.orbitsVisible = true;
-    this._lastJD = null;
     this._tmpVec = new THREE.Vector3();
+    this._moonDir = new THREE.Vector3();
 
     this._build();
   }
@@ -503,11 +524,15 @@ export class SolarSystem {
     const group = new THREE.Group();
     group.name = "sun";
 
+    const tiltGroup = new THREE.Group();
+    tiltGroup.quaternion.copy(tiltQuaternion(SUN));
+    group.add(tiltGroup);
+
     const mesh = new THREE.Mesh(
       new THREE.SphereGeometry(SUN.displayRadius, 64, 48),
       new THREE.MeshBasicMaterial({ map: this.texColor("sun") })
     );
-    group.add(mesh);
+    tiltGroup.add(mesh);
 
     const glow = new THREE.Sprite(
       new THREE.SpriteMaterial({
@@ -552,11 +577,15 @@ export class SolarSystem {
     pivot.name = data.id;
 
     const tiltGroup = new THREE.Group();
-    tiltGroup.rotation.z = deg2rad(data.obliquityDeg);
+    tiltGroup.quaternion.copy(tiltQuaternion(data));
     pivot.add(tiltGroup);
 
     const visualGroup = new THREE.Group();
     tiltGroup.add(visualGroup);
+
+    // 赤道面卫星宿主：跟随母星真实自转轴，天王星卫星因此几乎“竖着”公转
+    const equatorHost = new THREE.Group();
+    tiltGroup.add(equatorHost);
 
     const isComet = data.type === "comet";
     let mesh = null;
@@ -631,6 +660,7 @@ export class SolarSystem {
       mesh,
       visual: visualGroup,
       moonHost,
+      equatorHost,
       orbitMat: null,
       comet,
     };
@@ -686,10 +716,11 @@ export class SolarSystem {
       );
 
       const holder = new THREE.Group();
-      if (data.inclinationDeg) {
+      if (data.inclinationDeg && !data.ephemeris) {
         holder.rotation.x = deg2rad(data.inclinationDeg);
       }
-      parent.moonHost.add(holder);
+      const host = data.orbitPlane === "ecliptic" ? parent.moonHost : parent.equatorHost;
+      host.add(holder);
 
       const orbiter = new THREE.Group();
       holder.add(orbiter);
@@ -776,16 +807,13 @@ export class SolarSystem {
 
   /** 每帧更新：公转位置、自转角、卫星、环带、标签可见性 */
   update(jd, camera) {
-    const deltaDays = this._lastJD == null ? 0 : jd - this._lastJD;
-    this._lastJD = jd;
-
-    this.sunEntry.mesh.rotation.y = spinAngle(jd, SUN.rotationHours);
+    this.sunEntry.mesh.rotation.y = bodySpinAngle(jd, SUN);
 
     for (const entry of this.planetEntries) {
       const { position, radius } = planetaryState(entry.data.elements, jd);
       const s = orbitUnits(radius, this.mode) / radius;
       entry.anchor.position.set(position.x * s, position.z * s, -position.y * s);
-      if (entry.mesh) entry.mesh.rotation.y = spinAngle(jd, entry.data.rotationHours);
+      if (entry.mesh) entry.mesh.rotation.y = bodySpinAngle(jd, entry.data);
       if (entry.id === "earth" && this.cloudMesh) {
         this.cloudMesh.rotation.y = entry.mesh.rotation.y * 1.08 + 1.7;
       }
@@ -832,14 +860,25 @@ export class SolarSystem {
     }
 
     for (const entry of this.moonEntries) {
-      const direction = entry.data.retrograde ? -1 : 1;
-      const theta =
-        direction * (2 * Math.PI * (jd - J2000)) / entry.data.periodDays;
-      entry.orbiter.rotation.y = theta;
+      if (entry.data.ephemeris === "moon") {
+        // 月球按真实地心黄道位置摆放，月相自然与日期对应
+        const { lambdaRad, betaRad } = moonEclipticState(jd);
+        this._moonDir.set(
+          Math.cos(betaRad) * Math.cos(lambdaRad),
+          Math.sin(betaRad),
+          -Math.cos(betaRad) * Math.sin(lambdaRad)
+        );
+        entry.orbiter.quaternion.setFromUnitVectors(X_AXIS, this._moonDir);
+      } else {
+        const direction = entry.data.retrograde ? -1 : 1;
+        const theta =
+          direction * (2 * Math.PI * (jd - J2000)) / entry.data.periodDays;
+        entry.orbiter.rotation.y = theta;
+      }
     }
 
     for (const belt of this.beltEntries) {
-      belt.belt.update(deltaDays);
+      belt.belt.update(jd - J2000);
     }
 
     // —— 标签与卫星轨道环的可见性 ——
