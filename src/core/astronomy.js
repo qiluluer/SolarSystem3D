@@ -47,7 +47,7 @@ export function jdToDate(jd) {
 
 /**
  * 解开普勒方程 M = E - e·sinE（牛顿迭代）。
- * 初值：E0 = M + e·sinM，对 e < 0.3 收敛极快（本文最偏心轨道为冥王星 e≈0.25）。
+ * 初值：E0 = M + e·sinM；本文最偏心轨道为哈雷彗星 e≈0.967，迭代仍稳定收敛。
  * @returns {number} 偏近点角 E（弧度）
  */
 export function solveKepler(M, e, tolerance = 1e-10, maxIter = 12) {

@@ -4,13 +4,15 @@
  * 层级结构（保证“自转轴固定、公转位置每帧更新、卫星随母星平移”）：
  *   root
  *   └─ pivot（每帧设置公转位置，永不旋转）
- *      ├─ tiltGroup（自转轴倾角，rotation.z = 转轴倾角）
- *      │  └─ visualGroup（整体缩放，用于切换视觉/真实比例）
- *      │     ├─ spinMesh（rotation.y = 真实自转角）
- *      │     ├─ clouds / rings
+ *      ├─ tiltGroup（IAU 极点四元数）
+ *      │  ├─ visualGroup（整体缩放，用于切换视觉/真实比例）
+ *      │  │  ├─ spinMesh（rotation.y = 真实自转角）
+ *      │  │  ├─ clouds / rings
+ *      │  └─ equatorHost（赤道面卫星的轨道宿主）
+ *      ├─ moonHost（月球历表定位的宿主）
  *      ├─ proxy（不可见拾取球）
- *      ├─ moonHost → holder（轨道面倾角）→ orbiter（卫星公转角）→ moonMesh
- *      └─ labelAnchor
+ *      └─ labelAnchor（名称标签）
+ *   行星轨道线统一放在场景根下的 orbitsGroup，不在天体节点内。
  */
 import * as THREE from "three";
 import { CSS2DObject } from "three/addons/renderers/CSS2DRenderer.js";
